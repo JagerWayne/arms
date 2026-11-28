@@ -1,0 +1,3075 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ARMS Smart Utility & Telemetry Dashboard — Malta</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          fontSize: {
+            '2xs': ['0.6875rem', { lineHeight: '0.95rem' }],
+          }
+        }
+      }
+    }
+  </script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Phosphor Icons -->
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 9999px; }
+    input, select, button { touch-action: manipulation; }
+    .glass-header {
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-in { animation: fadeSlideUp 0.28s ease-out forwards; }
+  </style>
+</head>
+<body class="bg-slate-100/80 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen flex flex-col antialiased transition-colors duration-200">
+
+  <!-- Top Navigation Bar -->
+  <header class="glass-header bg-white/85 dark:bg-slate-900/85 border-b border-slate-200/80 dark:border-slate-800 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
+      <!-- Brand Identity -->
+      <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+        <div class="h-9 w-9 sm:h-10 sm:w-10 shrink-0 rounded-xl bg-gradient-to-br from-indigo-600 via-violet-600 to-amber-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/20">
+          <i class="ph-bold ph-lightning text-lg sm:text-xl"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 dark:text-white truncate">ARMS Telemetry</h1>
+            <span class="hidden xs:inline-flex items-center gap-1 px-2 py-0.5 text-2xs font-semibold rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Malta Pro-Rata
+            </span>
+          </div>
+          <p class="text-2xs text-slate-500 dark:text-slate-400 truncate flex items-center gap-1.5">
+            <span id="storage-status-text">0 readings stored</span>
+            <span class="text-slate-300 dark:text-slate-700">•</span>
+            <span id="header-account-pill" class="capitalize font-medium text-indigo-600 dark:text-indigo-400">Residential</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Toolbar Controls -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <!-- Theme Toggle -->
+        <button onclick="toggleTheme()" title="Toggle Dark/Light Theme"
+          class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors">
+          <i id="theme-icon" class="ph-bold ph-moon text-base"></i>
+        </button>
+
+        <!-- Data Menu -->
+        <div class="relative inline-block text-left" id="export-dropdown-wrapper">
+          <button onclick="toggleDropdown('export-menu')"
+            class="px-2.5 py-2 sm:px-3 sm:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs flex items-center gap-1.5 transition-colors">
+            <i class="ph-bold ph-database text-sm text-indigo-600 dark:text-indigo-400"></i>
+            <span class="hidden sm:inline">Backup</span>
+            <i class="ph-bold ph-caret-down text-2xs opacity-70"></i>
+          </button>
+          <div id="export-menu" class="hidden absolute right-0 mt-2 w-56 rounded-2xl shadow-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 z-50 text-xs overflow-hidden">
+            <div class="p-1.5 space-y-0.5">
+              <button onclick="exportCSV()" class="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center gap-2.5 font-medium">
+                <i class="ph-bold ph-file-csv text-emerald-600 text-base"></i>
+                <div>
+                  <div>Export CSV Table</div>
+                  <div class="text-2xs text-slate-400 font-normal">Dated spreadsheet format</div>
+                </div>
+              </button>
+              <button onclick="exportJSON()" class="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center gap-2.5 font-medium">
+                <i class="ph-bold ph-file-code text-indigo-600 text-base"></i>
+                <div>
+                  <div>Download JSON Backup</div>
+                  <div class="text-2xs text-slate-400 font-normal">Full state & settings</div>
+                </div>
+              </button>
+            </div>
+            <div class="p-1.5">
+              <label class="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center gap-2.5 font-medium cursor-pointer">
+                <i class="ph-bold ph-upload-simple text-amber-500 text-base"></i>
+                <div>
+                  <div>Restore from JSON</div>
+                  <div class="text-2xs text-slate-400 font-normal">Import previous backup</div>
+                </div>
+                <input type="file" id="json-file-input" accept=".json" onchange="importJSON(event)" class="hidden">
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Settings Button -->
+        <button onclick="openModal('settings-modal')"
+          class="px-2.5 py-2 sm:px-3 sm:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs flex items-center gap-1.5 transition-colors">
+          <i class="ph-bold ph-sliders-horizontal text-sm text-indigo-600 dark:text-indigo-400"></i>
+          <span class="hidden sm:inline">Settings</span>
+        </button>
+
+        <!-- Wipe Data Button -->
+        <button onclick="openModal('clear-modal')" title="Delete All Stored Data"
+          class="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 transition-colors">
+          <i class="ph-bold ph-trash text-sm"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-5 left-3 right-3 sm:left-auto sm:right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 flex-1 space-y-5 w-full">
+
+    <!-- Quick Meter Entry Console -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs overflow-hidden">
+      <div class="px-4 py-3 sm:px-5 sm:py-3.5 bg-slate-50/70 dark:bg-slate-800/40 border-b border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-lg bg-indigo-600/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+            <i class="ph-bold ph-plus-circle text-sm"></i>
+          </span>
+          <h2 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white tracking-tight">Log Meter Reading</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="setNow()"
+            class="text-2xs sm:text-xs font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 px-2.5 py-1 rounded-lg transition-colors flex items-center gap-1">
+            <i class="ph-bold ph-clock"></i> Now
+          </button>
+        </div>
+      </div>
+
+      <form id="reading-form" onsubmit="handleFormSubmit(event)" class="p-4 sm:p-5 space-y-3.5">
+        <!-- Date (Persisted after submit) -->
+        <div>
+          <label for="input-date" class="block text-2xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Date</label>
+          <input type="date" id="input-date" required
+            class="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white dark:focus:bg-slate-800 font-mono text-slate-900 dark:text-white">
+        </div>
+
+        <!-- Time (Persisted after submit) -->
+        <div>
+          <label for="input-time" class="block text-2xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Time</label>
+          <input type="time" id="input-time" required
+            class="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white dark:focus:bg-slate-800 font-mono text-slate-900 dark:text-white">
+        </div>
+
+        <!-- Electricity Input with Tap-to-Fill Last Reading -->
+        <div>
+          <div class="flex items-center justify-between mb-1 gap-2">
+            <label for="input-elec" class="text-2xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 flex items-center gap-1">
+              <i class="ph-fill ph-lightning"></i> Electricity (kWh)
+            </label>
+            <button type="button" id="prev-elec-btn" onclick="copyLastReading('elec')" title="Tap to pre-fill last reading"
+              class="hidden text-2xs font-mono text-slate-600 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
+            </button>
+          </div>
+          <input type="number" id="input-elec" step="0.01" min="0" placeholder="e.g. 29756.70"
+            class="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white dark:focus:bg-slate-800 font-mono font-semibold text-slate-900 dark:text-white">
+        </div>
+
+        <!-- Water Input with Tap-to-Fill Last Reading -->
+        <div>
+          <div class="flex items-center justify-between mb-1 gap-2">
+            <label for="input-water" class="text-2xs font-bold uppercase tracking-wider text-cyan-600 dark:text-cyan-400 flex items-center gap-1">
+              <i class="ph-fill ph-drop"></i> Water (m³)
+            </label>
+            <button type="button" id="prev-water-btn" onclick="copyLastReading('water')" title="Tap to pre-fill last reading"
+              class="hidden text-2xs font-mono text-slate-600 dark:text-slate-300 hover:text-cyan-600 dark:hover:text-cyan-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
+            </button>
+          </div>
+          <input type="number" id="input-water" step="0.001" min="0" placeholder="e.g. 291.450"
+            class="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:bg-white dark:focus:bg-slate-800 font-mono font-semibold text-slate-900 dark:text-white">
+        </div>
+
+        <!-- Note -->
+        <div>
+          <label for="input-note" class="block text-2xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Optional Note</label>
+          <input type="text" id="input-note" placeholder="e.g. AC on, back from Gozo..."
+            class="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white dark:focus:bg-slate-800 text-slate-900 dark:text-white">
+        </div>
+
+        <!-- Save Button -->
+        <div class="pt-1">
+          <button type="submit"
+            class="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-bold rounded-xl shadow-sm shadow-indigo-500/20 transition-all flex items-center justify-center gap-2">
+            <i class="ph-bold ph-check"></i> Save Reading
+          </button>
+        </div>
+      </form>
+      <div id="form-error" class="hidden mx-4 mb-4 p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-medium"></div>
+    </section>
+
+    <!-- Empty / Onboarding State -->
+    <section id="empty-state-card" class="bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 p-8 sm:p-12 text-center animate-in">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-indigo-500/15 to-amber-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-3xl mb-4 border border-indigo-500/20">
+        <i class="ph-duotone ph-gauge"></i>
+      </div>
+      <h3 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white" id="empty-title">Ready to Track Your Utilities</h3>
+      <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto mt-1.5 leading-relaxed" id="empty-desc">
+        Enter your electricity (kWh) or water (m³) meter reading above—or restore a JSON backup—to calculate pro-rata ARMS bills, standby phantom loads, and diurnal usage profiles.
+      </p>
+      <div id="baseline-badge-wrap" class="hidden mt-4 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 text-xs font-semibold border border-indigo-200 dark:border-indigo-500/20">
+        <i class="ph-bold ph-flag-checkered"></i>
+        <span id="baseline-badge-text">Baseline recorded</span>
+      </div>
+    </section>
+
+    <!-- Active Analytics Dashboard -->
+    <div id="dashboard-container" class="space-y-5 hidden">
+
+      <!-- Hero Telemetry Cards (4 KPIs) -->
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <!-- KPI 1: Pro-Rata Bill Total -->
+        <div class="col-span-2 sm:col-span-1 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 dark:from-indigo-950 dark:via-slate-900 dark:to-slate-900 rounded-2xl p-4 sm:p-5 text-white shadow-md border border-indigo-500/20 relative overflow-hidden">
+          <div class="flex items-center justify-between">
+            <span class="text-2xs font-bold uppercase tracking-wider text-emerald-300">Pro-Rata ARMS Bill</span>
+            <span class="px-2 py-0.5 rounded-full text-2xs font-mono bg-white/10 text-emerald-300" id="kpi-days-pill">0.0d</span>
+          </div>
+          <div class="text-2xl sm:text-3xl font-extrabold mt-1.5 font-mono text-emerald-400 tracking-tight" id="stat-grand-total">€0.00</div>
+          <div class="text-2xs text-slate-300 mt-1.5 truncate" id="stat-bill-summary">Elec €0.00 • Water €0.00</div>
+        </div>
+
+        <!-- KPI 2: Electricity Consumed -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200/90 dark:border-slate-800 shadow-xs">
+          <div class="flex items-center justify-between">
+            <span class="text-2xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Electricity</span>
+            <span class="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+              <i class="ph-bold ph-lightning text-sm"></i>
+            </span>
+          </div>
+          <div class="text-xl sm:text-2xl font-extrabold mt-1.5 font-mono text-slate-900 dark:text-white flex items-baseline gap-1">
+            <span id="stat-total-elec">0.00</span>
+            <span class="text-xs font-medium text-slate-400">kWh</span>
+          </div>
+          <div class="text-2xs text-slate-500 dark:text-slate-400 mt-1.5 truncate" id="stat-elec-rate">0.00 kWh/d • 0 W</div>
+        </div>
+
+        <!-- KPI 3: Water Consumed -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200/90 dark:border-slate-800 shadow-xs">
+          <div class="flex items-center justify-between">
+            <span class="text-2xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Water</span>
+            <span class="w-7 h-7 rounded-lg bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 flex items-center justify-center">
+              <i class="ph-bold ph-drop text-sm"></i>
+            </span>
+          </div>
+          <div class="text-xl sm:text-2xl font-extrabold mt-1.5 font-mono text-slate-900 dark:text-white flex items-baseline gap-1">
+            <span id="stat-total-water">0.000</span>
+            <span class="text-xs font-medium text-slate-400">m³</span>
+          </div>
+          <div class="text-2xs text-slate-500 dark:text-slate-400 mt-1.5 truncate" id="stat-water-rate">0 L/day avg</div>
+        </div>
+
+        <!-- KPI 4: Billing Window -->
+        <div class="col-span-2 sm:col-span-1 bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200/90 dark:border-slate-800 shadow-xs">
+          <div class="flex items-center justify-between">
+            <span class="text-2xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Billing Window</span>
+            <span class="w-7 h-7 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+              <i class="ph-bold ph-calendar-blank text-sm"></i>
+            </span>
+          </div>
+          <div class="text-xl sm:text-2xl font-extrabold mt-1.5 text-slate-900 dark:text-white" id="stat-days-span">0.00 days</div>
+          <div class="text-2xs text-slate-500 dark:text-slate-400 mt-1.5 truncate font-mono" id="stat-dates-range">- → -</div>
+        </div>
+      </section>
+
+      <!-- Workspace View Switcher Tabs -->
+      <div class="flex items-center justify-between gap-2 overflow-x-auto pb-0.5">
+        <div class="inline-flex p-1 rounded-xl bg-slate-200/80 dark:bg-slate-900 border border-slate-300/60 dark:border-slate-800 shrink-0">
+          <button onclick="setMainTab('all')" id="tab-btn-all"
+            class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs transition-all">
+            All Insights
+          </button>
+          <button onclick="setMainTab('billing')" id="tab-btn-billing"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all flex items-center gap-1.5">
+            <i class="ph-bold ph-receipt"></i> Pro-Rata Bill
+          </button>
+          <button onclick="setMainTab('intraday')" id="tab-btn-intraday"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all flex items-center gap-1.5">
+            <i class="ph-bold ph-sun-horizon"></i> Intraday & Load
+          </button>
+          <button onclick="setMainTab('ledger')" id="tab-btn-ledger"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all flex items-center gap-1.5">
+            <i class="ph-bold ph-list-bullets"></i> Ledger (<span id="tab-ledger-count">0</span>)
+          </button>
+        </div>
+      </div>
+
+      <!-- =========================================================
+           SECTION A: PRO-RATA ARMS STATEMENT & TARIFFS
+      ========================================================= -->
+      <div id="section-billing" class="space-y-4 sm:space-y-5">
+        <!-- Itemized ARMS Statement Card + Tariff Bars -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+
+          <!-- Left 7 Cols: Electricity & Water Pro-Rata Quotas -->
+          <div class="lg:col-span-7 space-y-4">
+            <!-- Electricity Pro-Rata Tiers -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                <h3 class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                  <span class="w-6 h-6 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                    <i class="ph-bold ph-lightning"></i>
+                  </span>
+                  Electricity Pro-Rata Bands
+                </h3>
+                <span class="text-2xs font-mono font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20 px-2 py-0.5 rounded-lg" id="badge-prorata-factor">
+                  × 0 / 365 days
+                </span>
+              </div>
+              <p class="text-2xs text-slate-500 dark:text-slate-400 mb-3">Quota = (Annual Allowance × Billing Days) ÷ Year Days</p>
+
+              <div class="space-y-2.5" id="elec-bands-list"></div>
+
+              <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                <span class="text-slate-500 dark:text-slate-400" id="label-elec-service-fee">ARMS Meter Rent (€65/yr pro-rata):</span>
+                <span class="font-mono font-bold text-slate-900 dark:text-white" id="stat-elec-service-fee">€0.00</span>
+              </div>
+            </div>
+
+            <!-- Water Pro-Rata Tiers -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                <h3 class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                  <span class="w-6 h-6 rounded-lg bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 flex items-center justify-center">
+                    <i class="ph-bold ph-drop"></i>
+                  </span>
+                  Water Pro-Rata Tiers & WSC Rent
+                </h3>
+                <span class="text-2xs font-medium text-slate-500 dark:text-slate-400" id="badge-water-allowance">33 m³/person/yr</span>
+              </div>
+              <p class="text-2xs text-slate-500 dark:text-slate-400 mb-3">Normal water allowance and €59/yr service fee scaled by days</p>
+
+              <div class="space-y-2.5" id="water-bands-list"></div>
+
+              <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                <span class="text-slate-500 dark:text-slate-400" id="label-water-service-fee">WSC Service Fee (€59/yr pro-rata):</span>
+                <span class="font-mono font-bold text-slate-900 dark:text-white" id="stat-water-service-fee">€0.00</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right 5 Cols: Official-Style ARMS Itemized Receipt & Projections -->
+          <div class="lg:col-span-5 space-y-4">
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs">
+              <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div>
+                  <h3 class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <i class="ph-bold ph-receipt text-indigo-600 dark:text-indigo-400"></i> Pro-Rata Statement Summary
+                  </h3>
+                  <p class="text-2xs text-slate-500 dark:text-slate-400 mt-0.5" id="receipt-profile-sub">Residential • 2 Residents • Single-Phase</p>
+                </div>
+              </div>
+
+              <!-- Cost Composition Bar -->
+              <div class="my-3.5">
+                <div class="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex" id="cost-breakdown-bar"></div>
+                <div class="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-2xs text-slate-500 dark:text-slate-400">
+                  <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span> Elec Units</span>
+                  <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-500"></span> Meter Rents</span>
+                  <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-cyan-500"></span> Water Units</span>
+                </div>
+              </div>
+
+              <!-- Line Items -->
+              <div class="space-y-2 text-xs py-2 border-y border-dashed border-slate-200 dark:border-slate-800">
+                <div class="flex justify-between">
+                  <span class="text-slate-600 dark:text-slate-400">Electricity Consumption (Gross)</span>
+                  <span class="font-mono font-semibold text-slate-900 dark:text-white" id="rec-elec-gross">€0.00</span>
+                </div>
+                <div class="flex justify-between text-emerald-600 dark:text-emerald-400">
+                  <span>Eco-Reduction Discount (25% / 15%)</span>
+                  <span class="font-mono font-semibold" id="rec-eco-disc">-€0.00</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-600 dark:text-slate-400">ARMS Electricity Meter Rent</span>
+                  <span class="font-mono font-semibold text-slate-900 dark:text-white" id="rec-elec-rent">€0.00</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-600 dark:text-slate-400">Water Consumption (WSC)</span>
+                  <span class="font-mono font-semibold text-slate-900 dark:text-white" id="rec-water-gross">€0.00</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-600 dark:text-slate-400">WSC Water Meter Service Fee</span>
+                  <span class="font-mono font-semibold text-slate-900 dark:text-white" id="rec-water-rent">€0.00</span>
+                </div>
+                <div class="flex justify-between text-indigo-600 dark:text-indigo-400">
+                  <span>Direct Debit Discount (2%, min €3)</span>
+                  <span class="font-mono font-semibold" id="rec-dd-disc">-€0.00</span>
+                </div>
+              </div>
+
+              <div class="pt-3 flex items-baseline justify-between">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300">Total Payable</span>
+                <span class="text-xl sm:text-2xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400" id="rec-grand-total">€0.00</span>
+              </div>
+            </div>
+
+            <!-- Billing Cycle Summary Card -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs">
+              <div class="flex items-center justify-between pb-2.5 border-b border-slate-100 dark:border-slate-800">
+                <h3 class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <i class="ph-bold ph-calendar-check text-indigo-600 dark:text-indigo-400"></i> Billing Cycle
+                </h3>
+                <button onclick="openModal('settings-modal')" class="text-2xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Change</button>
+              </div>
+              <div class="space-y-1.5 pt-2.5 text-xs">
+                <div class="flex justify-between items-center gap-2">
+                  <span class="text-slate-500 dark:text-slate-400">Cycle length</span>
+                  <span class="font-mono font-bold text-slate-900 dark:text-white" id="cycle-len-value">60 days</span>
+                </div>
+                <div class="flex justify-between items-center gap-2">
+                  <span class="text-slate-500 dark:text-slate-400">Initial date</span>
+                  <span class="font-mono font-bold text-slate-900 dark:text-white" id="cycle-start-value">-</span>
+                </div>
+                <div class="flex justify-between items-center gap-2">
+                  <span class="text-slate-500 dark:text-slate-400">Final reading</span>
+                  <span class="font-mono font-bold text-slate-900 dark:text-white" id="cycle-end-value">-</span>
+                </div>
+                <div class="flex justify-between items-center gap-2">
+                  <span class="text-slate-500 dark:text-slate-400">Units counted from</span>
+                  <span class="font-mono font-bold text-slate-900 dark:text-white" id="cycle-units-value">-</span>
+                </div>
+                <div class="flex justify-between items-center gap-2 border-t border-dashed border-slate-200 dark:border-slate-800 pt-1.5">
+                  <span class="text-slate-500 dark:text-slate-400">Elapsed</span>
+                  <span class="font-mono font-bold text-slate-900 dark:text-white" id="cycle-elapsed-value">-</span>
+                </div>
+              </div>
+            </div>
+
+            </div>
+          </div>
+        </div>
+
+        <!-- Projected vs Actual Payable — Billing Cycle -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+              <i class="ph-bold ph-chart-line-up text-indigo-600 dark:text-indigo-400"></i> Projected vs Actual Payable — <span id="payoff-title-cycle">60</span>-Day Cycle
+            </h3>
+            <span class="text-2xs font-mono font-semibold bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20 px-2 py-0.5 rounded-lg" id="payoff-cycle-label">Day 0 → 60</span>
+          </div>
+          <p class="text-2xs text-slate-500 dark:text-slate-400 mt-0.5 mb-3">
+            Cumulative cost of the cycle: the dashed line is the live <span id="payoff-cycle-days-inline">60</span>-day forecast at your current pace, the solid line is what you actually owe up to the final reading.
+          </p>
+
+          <p class="text-2xs text-amber-600/90 dark:text-amber-400 mt-0.5 mb-2 hidden" id="payoff-initial-note">
+            Your initial date is before your first logged reading, so the units in that gap are extrapolated at your measured daily rate.
+          </p>
+
+          <div class="h-72 sm:h-80 w-full relative">
+            <canvas id="payoffChart"></canvas>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3">
+            <div class="p-2.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30">
+              <div class="text-2xs text-indigo-700 dark:text-indigo-300 font-bold">Predicted <span id="payoff-cycle-days">60</span>-Day Amount</div>
+              <div class="text-sm sm:text-base font-extrabold text-indigo-900 dark:text-indigo-200 font-mono mt-0.5" id="payoff-projected-cycle">€0.00</div>
+              <div class="text-2xs text-indigo-600/80 dark:text-indigo-400 mt-0.5 truncate" id="payoff-projected-cycle-sub">at current pace</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30">
+              <div class="text-2xs text-emerald-700 dark:text-emerald-300 font-bold">Actually Payable to Final Reading</div>
+              <div class="text-sm sm:text-base font-extrabold text-emerald-900 dark:text-emerald-200 font-mono mt-0.5" id="payoff-actual">€0.00</div>
+              <div class="text-2xs text-emerald-600/80 dark:text-emerald-400 mt-0.5 truncate" id="payoff-actual-sub">0.0 days elapsed</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70">
+              <div class="text-2xs text-slate-500 dark:text-slate-400 font-semibold">Still to Accrue</div>
+              <div class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white font-mono mt-0.5" id="payoff-gap">€0.00</div>
+              <div class="text-2xs text-slate-400 mt-0.5 truncate" id="payoff-gap-sub">expected to still accrue</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- =========================================================
+           SECTION B: INTRADAY DIURNAL ANALYSIS & POWER TELEMETRY
+      ========================================================= -->
+      <div id="section-intraday" class="space-y-4 sm:space-y-5">
+        <!-- 3 Power Telemetry Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+          <!-- Standby Base Load -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 shadow-xs flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-2xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                  <i class="ph-bold ph-ghost text-purple-500"></i> Standby Base Load
+                </span>
+                <span class="px-2 py-0.5 rounded-full text-2xs font-semibold bg-purple-500/10 text-purple-600 dark:text-purple-400">Idle Min</span>
+              </div>
+              <div class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white font-mono" id="stat-min-watts">0 W</div>
+              <p class="text-2xs text-slate-500 dark:text-slate-400 mt-0.5 truncate" id="stat-min-window">-</p>
+            </div>
+            <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-2xs space-y-1">
+              <div class="flex justify-between">
+                <span class="text-slate-500 dark:text-slate-400">24/7 Annualized Units:</span>
+                <strong id="stat-vampire-annual-kwh" class="font-mono text-slate-800 dark:text-slate-200">0 kWh/yr</strong>
+              </div>
+              <div class="flex justify-between text-purple-600 dark:text-purple-400 font-semibold">
+                <span>Annual Phantom Cost:</span>
+                <strong id="stat-vampire-annual-cost" class="font-mono">€0.00/yr</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Peak Demand Spike -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 shadow-xs flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-2xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                  <i class="ph-bold ph-fire text-rose-500"></i> Peak Interval Draw
+                </span>
+                <span class="px-2 py-0.5 rounded-full text-2xs font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400">Max Spike</span>
+              </div>
+              <div class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white font-mono" id="stat-max-watts">0 W</div>
+              <p class="text-2xs text-slate-500 dark:text-slate-400 mt-0.5 truncate" id="stat-max-window">-</p>
+            </div>
+            <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-2xs space-y-1">
+              <div class="flex justify-between">
+                <span class="text-slate-500 dark:text-slate-400">Typical Appliance Profile:</span>
+                <strong class="text-slate-800 dark:text-slate-200">Oven + AC / Heater</strong>
+              </div>
+              <div class="flex justify-between text-rose-600 dark:text-rose-400 font-semibold">
+                <span>Peak Burn Rate:</span>
+                <strong id="stat-max-burn-rate" class="font-mono">~€0.00/hr</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Eco-Reduction Buffer -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 shadow-xs flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-2xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                  <i class="ph-bold ph-leaf text-emerald-500"></i> Eco-Reduction Status
+                </span>
+                <span id="badge-eco-status" class="px-2 py-0.5 rounded-full text-2xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                  Qualifying
+                </span>
+              </div>
+              <div class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white font-mono" id="stat-eco-margin">0.0 kWh/d</div>
+              <p class="text-2xs text-slate-500 dark:text-slate-400 mt-0.5 truncate" id="stat-eco-desc">Pro-rata cap: 1,750 kWh/person/yr</p>
+            </div>
+            <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 text-2xs space-y-1">
+              <div class="flex justify-between">
+                <span class="text-slate-500 dark:text-slate-400">Daily Target Ceiling:</span>
+                <strong id="stat-eco-daily-cap" class="font-mono text-slate-800 dark:text-slate-200">9.59 kWh/d</strong>
+              </div>
+              <div class="flex justify-between text-emerald-600 dark:text-emerald-400 font-semibold">
+                <span>Pro-Rata Eco Savings:</span>
+                <strong id="stat-eco-discount-val" class="font-mono">-€0.00</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Intraday Time-of-Day Breakdown & Multi-Reading Day Groups -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3.5 border-b border-slate-100 dark:border-slate-800">
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <i class="ph-bold ph-sun-horizon text-amber-500 text-base"></i> Diurnal & Multi-Reading Day Profile
+                </h3>
+                <span class="px-2 py-0.5 text-2xs font-semibold rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20" id="badge-multi-days">
+                  0 Multi Days
+                </span>
+              </div>
+              <p class="text-2xs text-slate-500 dark:text-slate-400 mt-0.5">Identifies which hours of the day consume the highest power</p>
+            </div>
+            <div class="inline-flex p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-2xs self-start sm:self-auto">
+              <button onclick="setIntradayView('grouped')" id="btn-view-grouped" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white font-bold shadow-2xs">Daily Groups</button>
+              <button onclick="setIntradayView('clock')" id="btn-view-clock" class="px-2.5 py-1 rounded-lg text-slate-600 dark:text-slate-400 font-semibold">24h Clock</button>
+            </div>
+          </div>
+
+          <!-- 4 Diurnal Quadrants -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5 my-4">
+            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
+              <div class="flex items-center justify-between text-2xs text-slate-500 dark:text-slate-400 font-semibold">
+                <span class="flex items-center gap-1"><i class="ph-fill ph-moon-stars text-indigo-500"></i> Night (00–06)</span>
+                <span id="quad-night-pct" class="font-bold text-slate-800 dark:text-slate-200">0%</span>
+              </div>
+              <div class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white mt-1 font-mono" id="quad-night-kwh">0.00 kWh</div>
+              <div class="text-2xs text-slate-500 dark:text-slate-400 mt-0.5">Avg: <strong id="quad-night-watts" class="font-mono text-slate-700 dark:text-slate-300">0 W</strong></div>
+              <div class="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full mt-2 overflow-hidden">
+                <div id="bar-night" class="bg-indigo-500 h-full w-0 transition-all duration-300"></div>
+              </div>
+            </div>
+
+            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
+              <div class="flex items-center justify-between text-2xs text-slate-500 dark:text-slate-400 font-semibold">
+                <span class="flex items-center gap-1"><i class="ph-fill ph-sun text-amber-500"></i> Morn (06–12)</span>
+                <span id="quad-morn-pct" class="font-bold text-slate-800 dark:text-slate-200">0%</span>
+              </div>
+              <div class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white mt-1 font-mono" id="quad-morn-kwh">0.00 kWh</div>
+              <div class="text-2xs text-slate-500 dark:text-slate-400 mt-0.5">Avg: <strong id="quad-morn-watts" class="font-mono text-slate-700 dark:text-slate-300">0 W</strong></div>
+              <div class="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full mt-2 overflow-hidden">
+                <div id="bar-morn" class="bg-amber-500 h-full w-0 transition-all duration-300"></div>
+              </div>
+            </div>
+
+            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
+              <div class="flex items-center justify-between text-2xs text-slate-500 dark:text-slate-400 font-semibold">
+                <span class="flex items-center gap-1"><i class="ph-fill ph-sun-horizon text-orange-500"></i> Aft (12–18)</span>
+                <span id="quad-aft-pct" class="font-bold text-slate-800 dark:text-slate-200">0%</span>
+              </div>
+              <div class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white mt-1 font-mono" id="quad-aft-kwh">0.00 kWh</div>
+              <div class="text-2xs text-slate-500 dark:text-slate-400 mt-0.5">Avg: <strong id="quad-aft-watts" class="font-mono text-slate-700 dark:text-slate-300">0 W</strong></div>
+              <div class="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full mt-2 overflow-hidden">
+                <div id="bar-aft" class="bg-orange-500 h-full w-0 transition-all duration-300"></div>
+              </div>
+            </div>
+
+            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
+              <div class="flex items-center justify-between text-2xs text-slate-500 dark:text-slate-400 font-semibold">
+                <span class="flex items-center gap-1"><i class="ph-fill ph-fire text-rose-500"></i> Eve (18–24)</span>
+                <span id="quad-eve-pct" class="font-bold text-slate-800 dark:text-slate-200">0%</span>
+              </div>
+              <div class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white mt-1 font-mono" id="quad-eve-kwh">0.00 kWh</div>
+              <div class="text-2xs text-slate-500 dark:text-slate-400 mt-0.5">Avg: <strong id="quad-eve-watts" class="font-mono text-slate-700 dark:text-slate-300">0 W</strong></div>
+              <div class="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full mt-2 overflow-hidden">
+                <div id="bar-eve" class="bg-rose-500 h-full w-0 transition-all duration-300"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- View 1: Grouped Multi-Reading Days -->
+          <div id="intraday-grouped-view" class="space-y-2.5">
+            <div id="multi-days-container" class="space-y-2.5"></div>
+          </div>
+
+          <!-- View 2: 24h Diurnal Clock Chart -->
+          <div id="intraday-clock-view" class="hidden space-y-2">
+            <div class="h-60 sm:h-68 w-full relative">
+              <canvas id="diurnalChart"></canvas>
+            </div>
+            <p class="text-2xs text-center text-slate-400">Average continuous load (Watts) mapped across all 24 hours.</p>
+          </div>
+        </div>
+
+        <!-- Power & Water Demand Curve -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 gap-2">
+            <h3 class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+              <i class="ph-bold ph-chart-line text-indigo-600 dark:text-indigo-400"></i> Interval Demand Timeline
+            </h3>
+            <div class="inline-flex p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-2xs">
+              <button onclick="switchChartTab('elec')" id="btn-chart-elec" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white font-bold shadow-2xs">Electricity</button>
+              <button onclick="switchChartTab('water')" id="btn-chart-water" class="px-2.5 py-1 rounded-lg text-slate-600 dark:text-slate-400 font-semibold">Water</button>
+            </div>
+          </div>
+          <div class="h-60 sm:h-68 w-full mt-3 relative">
+            <canvas id="timelineChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- =========================================================
+           SECTION C: READINGS LOGBOOK (TABLE + MOBILE CARDS)
+      ========================================================= -->
+      <div id="section-ledger" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs overflow-hidden">
+        <div class="p-4 sm:px-5 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+              <i class="ph-bold ph-clock-counter-clockwise text-indigo-600 dark:text-indigo-400"></i> Meter Logbook
+            </h3>
+            <p class="text-2xs text-slate-500 dark:text-slate-400">Tap Edit to modify values or Delete to remove an entry</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <input type="text" id="ledger-search" oninput="renderLedger(analyzeData())" placeholder="Filter notes or dates..."
+              class="px-2.5 py-1.5 text-2xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 w-36 sm:w-48">
+            <span class="text-2xs text-slate-500 dark:text-slate-400 font-mono shrink-0" id="ledger-count">0 logs</span>
+          </div>
+        </div>
+
+        <!-- Desktop Table -->
+        <div class="hidden sm:block overflow-x-auto max-h-[28rem]">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-50 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider sticky top-0 border-b border-slate-200 dark:border-slate-800 z-10 text-2xs">
+              <tr>
+                <th class="py-2.5 px-4">Date & Time</th>
+                <th class="py-2.5 px-3">Elec (kWh)</th>
+                <th class="py-2.5 px-3">Delta</th>
+                <th class="py-2.5 px-3">Avg Load</th>
+                <th class="py-2.5 px-3">Water (m³)</th>
+                <th class="py-2.5 px-3">Delta</th>
+                <th class="py-2.5 px-3">Span</th>
+                <th class="py-2.5 px-3">Note</th>
+                <th class="py-2.5 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="ledger-body-desktop" class="divide-y divide-slate-100 dark:divide-slate-800/80 font-mono text-slate-700 dark:text-slate-300"></tbody>
+          </table>
+        </div>
+
+        <!-- Mobile Cards -->
+        <div id="ledger-body-mobile" class="sm:hidden divide-y divide-slate-100 dark:divide-slate-800 max-h-[34rem] overflow-y-auto"></div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 py-3.5 mt-8 text-2xs text-slate-500 dark:text-slate-400 text-center">
+    Malta ARMS & WSC Pro-Rata Telemetry • 100% Private Local Browser Storage
+  </footer>
+
+  <!-- =========================================================
+       MODALS
+  ========================================================= -->
+
+  <!-- Edit Reading Modal -->
+  <div id="edit-modal" class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3.5 hidden">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+        <h3 class="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+          <i class="ph-bold ph-pencil-simple text-indigo-600 dark:text-indigo-400"></i> Modify Reading
+        </h3>
+        <button onclick="closeModal('edit-modal')" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1">
+          <i class="ph-bold ph-x text-base"></i>
+        </button>
+      </div>
+
+      <form id="edit-form" onsubmit="handleEditSubmit(event)" class="space-y-3 text-xs">
+        <input type="hidden" id="edit-id">
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-bold text-slate-600 dark:text-slate-400 mb-1">Date</label>
+            <input type="date" id="edit-date" required class="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-mono text-xs text-slate-900 dark:text-white">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 dark:text-slate-400 mb-1">Time</label>
+            <input type="time" id="edit-time" required class="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-mono text-xs text-slate-900 dark:text-white">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-bold text-amber-600 dark:text-amber-400 mb-1">Electricity (kWh)</label>
+            <input type="number" step="0.01" min="0" id="edit-elec" class="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-mono text-xs text-slate-900 dark:text-white">
+          </div>
+          <div>
+            <label class="block font-bold text-cyan-600 dark:text-cyan-400 mb-1">Water (m³)</label>
+            <input type="number" step="0.001" min="0" id="edit-water" class="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-mono text-xs text-slate-900 dark:text-white">
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-600 dark:text-slate-400 mb-1">Note</label>
+          <input type="text" id="edit-note" class="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white">
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('edit-modal')" class="px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-semibold text-xs">Cancel</button>
+          <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs shadow-sm">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Delete Single Record Confirmation ("Are you sure?") -->
+  <div id="delete-record-modal" class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3.5 hidden">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-xs w-full p-5 shadow-2xl space-y-3.5 text-center">
+      <div class="w-11 h-11 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center text-2xl mx-auto">
+        <i class="ph-bold ph-warning"></i>
+      </div>
+      <div>
+        <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Are you sure?</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1" id="delete-record-details">Do you want to delete this reading record?</p>
+      </div>
+      <div class="pt-2 flex justify-center gap-2">
+        <button type="button" onclick="closeModal('delete-record-modal')" class="px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-semibold text-xs">Cancel</button>
+        <button type="button" onclick="confirmDeleteRecord()" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs shadow-sm">Yes, Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tariff & Meter Settings Modal -->
+  <div id="settings-modal" class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3.5 hidden">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full p-5 shadow-2xl space-y-4 text-xs max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+        <div>
+          <h3 class="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+            <i class="ph-bold ph-sliders-horizontal text-indigo-600 dark:text-indigo-400"></i> ARMS & WSC Configuration
+          </h3>
+          <p class="text-2xs text-slate-500 dark:text-slate-400 mt-0.5">Tariff profile, meter rents and billing cycle</p>
+        </div>
+        <button onclick="closeModal('settings-modal')" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1">
+          <i class="ph-bold ph-x text-base"></i>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-5 gap-4">
+        <!-- LEFT: grouped setting sections -->
+        <div class="lg:col-span-3 space-y-3.5">
+
+          <!-- Section: Billing Cycle -->
+          <section class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3">
+            <div class="flex items-center gap-1.5 mb-2.5">
+              <span class="w-5 h-5 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                <i class="ph-bold ph-calendar-blank text-xs"></i>
+              </span>
+              <h4 class="text-2xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">Billing Cycle</h4>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Initial Date</label>
+                <input type="date" id="setting-cycle-start"
+                  class="w-full p-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-mono text-slate-900 dark:text-white">
+                <button type="button" onclick="resetCycleStart()"
+                  class="mt-1 text-2xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Use first logged reading (auto)</button>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Cycle Length</label>
+                <select id="setting-cycle-days" class="w-full p-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white">
+                  <option value="59">59 Days</option>
+                  <option value="60">60 Days</option>
+                  <option value="61">61 Days</option>
+                </select>
+                <p class="mt-1 text-2xs text-slate-400">Drives the forecast horizon</p>
+              </div>
+            </div>
+            <p class="text-2xs text-slate-500 dark:text-slate-400 mt-2">
+              Units and pro-rata are counted from the initial date up to your final reading.
+            </p>
+          </section>
+
+          <!-- Section: Tariff Profile -->
+          <section class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3">
+            <div class="flex items-center gap-1.5 mb-2.5">
+              <span class="w-5 h-5 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                <i class="ph-bold ph-lightning text-xs"></i>
+              </span>
+              <h4 class="text-2xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">Tariff Profile</h4>
+            </div>
+            <div class="space-y-2.5">
+              <div>
+                <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Account Profile</label>
+                <select id="setting-account-type" class="w-full p-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white">
+                  <option value="residential">Residential (Primary home, lower rates, eco eligible)</option>
+                  <option value="domestic">Domestic (Secondary / non-primary, higher rates)</option>
+                </select>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Registered Residents</label>
+                  <input type="number" id="setting-residents" min="1" max="15" value="2"
+                    class="w-full p-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-mono text-slate-900 dark:text-white">
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Year Day Divisor</label>
+                  <select id="setting-year-basis" class="w-full p-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white">
+                    <option value="365">365 Days (Standard)</option>
+                    <option value="366">366 Days (Leap Year)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Section: Meter Rents -->
+          <section class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3">
+            <div class="flex items-center gap-1.5 mb-2.5">
+              <span class="w-5 h-5 rounded-md bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 flex items-center justify-center">
+                <i class="ph-bold ph-gauge text-xs"></i>
+              </span>
+              <h4 class="text-2xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">Meter Rents</h4>
+            </div>
+            <div class="space-y-2.5">
+              <div>
+                <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Electricity Meter Rent (ARMS Service Fee)</label>
+                <select id="setting-elec-meter" class="w-full p-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white">
+                  <option value="single">Single-Phase Meter (€65.00 / yr pro-rata)</option>
+                  <option value="three">Three-Phase Meter (€195.00 / yr pro-rata)</option>
+                  <option value="none">Exclude Electricity Meter Rent (€0.00)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">Water Meter Rent (WSC Service Fee)</label>
+                <select id="setting-water-rent" class="w-full p-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white">
+                  <option value="standard">Standard WSC Meter (€59.00 / yr pro-rata)</option>
+                  <option value="none">Exclude WSC Water Meter Rent (€0.00)</option>
+                </select>
+              </div>
+            </div>
+          </section>
+
+          <!-- Section: Discounts -->
+          <section class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3">
+            <div class="flex items-center gap-1.5 mb-2.5">
+              <span class="w-5 h-5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                <i class="ph-bold ph-tag text-xs"></i>
+              </span>
+              <h4 class="text-2xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">Discounts</h4>
+            </div>
+            <label class="flex items-center gap-2.5 cursor-pointer">
+              <input type="checkbox" id="setting-direct-debit" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500">
+              <span class="font-medium text-slate-700 dark:text-slate-300">Apply Direct Debit Discount (2%, min €3)</span>
+            </label>
+            <p class="text-2xs text-slate-500 dark:text-slate-400 mt-1.5">
+              Eco-Reduction (25% / 15%) applies automatically to Residential accounts with 2+ residents staying under the pro-rata cap.
+            </p>
+          </section>
+        </div>
+
+        <!-- RIGHT: live impact summary -->
+        <aside class="lg:col-span-2">
+          <div class="rounded-xl border border-indigo-200/80 dark:border-indigo-500/25 bg-indigo-50/60 dark:bg-indigo-500/10 p-3 lg:sticky lg:top-0">
+            <div class="flex items-center gap-1.5 mb-2">
+              <span class="w-5 h-5 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 flex items-center justify-center">
+                <i class="ph-bold ph-calculator text-xs"></i>
+              </span>
+              <h4 class="text-2xs font-extrabold uppercase tracking-wider text-indigo-800 dark:text-indigo-200">Live Impact</h4>
+            </div>
+            <p class="text-2xs text-indigo-700/80 dark:text-indigo-300/80 mb-2.5">How these settings change your current bill</p>
+
+            <div class="space-y-1.5 text-2xs">
+              <div class="flex justify-between items-center gap-2">
+                <span class="text-slate-600 dark:text-slate-400">Pro-rata period</span>
+                <span class="font-mono font-bold text-slate-900 dark:text-white" id="pv-window">-</span>
+              </div>
+              <div class="flex justify-between items-center gap-2">
+                <span class="text-slate-600 dark:text-slate-400">Units counted</span>
+                <span class="font-mono font-bold text-slate-900 dark:text-white" id="pv-units">-</span>
+              </div>
+              <div class="flex justify-between items-center gap-2">
+                <span class="text-slate-600 dark:text-slate-400">Electricity units</span>
+                <span class="font-mono font-bold text-slate-900 dark:text-white" id="pv-elec">-</span>
+              </div>
+              <div class="flex justify-between items-center gap-2">
+                <span class="text-slate-600 dark:text-slate-400">Eco-Reduction</span>
+                <span class="font-mono font-bold text-emerald-600 dark:text-emerald-400" id="pv-eco">-</span>
+              </div>
+              <div class="flex justify-between items-center gap-2">
+                <span class="text-slate-600 dark:text-slate-400">ARMS meter rent</span>
+                <span class="font-mono font-bold text-slate-900 dark:text-white" id="pv-elec-rent">-</span>
+              </div>
+              <div class="flex justify-between items-center gap-2">
+                <span class="text-slate-600 dark:text-slate-400">Water units</span>
+                <span class="font-mono font-bold text-slate-900 dark:text-white" id="pv-water">-</span>
+              </div>
+              <div class="flex justify-between items-center gap-2">
+                <span class="text-slate-600 dark:text-slate-400">WSC meter rent</span>
+                <span class="font-mono font-bold text-slate-900 dark:text-white" id="pv-water-rent">-</span>
+              </div>
+              <div class="flex justify-between items-center gap-2">
+                <span class="text-slate-600 dark:text-slate-400">Direct debit</span>
+                <span class="font-mono font-bold text-indigo-600 dark:text-indigo-400" id="pv-dd">-</span>
+              </div>
+            </div>
+
+            <div class="mt-2.5 pt-2.5 border-t border-indigo-200/70 dark:border-indigo-500/25 flex items-baseline justify-between gap-2">
+              <span class="text-2xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">Total Payable</span>
+              <span class="text-lg font-extrabold font-mono text-emerald-600 dark:text-emerald-400" id="pv-total">€0.00</span>
+            </div>
+            <div class="mt-1 text-2xs font-mono font-semibold" id="pv-delta">-</div>
+          </div>
+        </aside>
+      </div>
+
+      <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2">
+        <button onclick="closeModal('settings-modal')" class="px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-semibold">Cancel</button>
+        <button onclick="saveSettings()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold shadow-sm">Apply Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Clear All Confirmation Modal -->
+  <div id="clear-modal" class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3.5 hidden">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-xs w-full p-5 shadow-2xl space-y-3.5 text-center">
+      <div class="w-11 h-11 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center text-2xl mx-auto">
+        <i class="ph-bold ph-trash"></i>
+      </div>
+      <div>
+        <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Wipe All Stored Data?</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Are you sure? This permanently deletes all readings from browser storage.</p>
+      </div>
+      <div class="pt-2 flex justify-center gap-2">
+        <button onclick="closeModal('clear-modal')" class="px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-semibold text-xs">Cancel</button>
+        <button onclick="confirmClearData()" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs shadow-sm">Yes, Wipe All</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- APPLICATION SCRIPT -->
+  <script>
+    /* ========================================================
+       MALTA ARMS & WSC OFFICIAL TARIFFS
+    ======================================================== */
+    const TARIFFS = {
+      residential: {
+        elec: [
+          { min: 0, max: 2000, rate: 0.1047, name: 'Band 1 (0 – 2,000 kWh/yr)' },
+          { min: 2000, max: 6000, rate: 0.1298, name: 'Band 2 (2,001 – 6,000 kWh/yr)' },
+          { min: 6000, max: 10000, rate: 0.1607, name: 'Band 3 (6,001 – 10,000 kWh/yr)' },
+          { min: 10000, max: 20000, rate: 0.3420, name: 'Band 4 (10,001 – 20,000 kWh/yr)' },
+          { min: 20000, max: Infinity, rate: 0.6076, name: 'Band 5 (> 20,000 kWh/yr)' }
+        ],
+        fixedElecSinglePhaseAnnual: 65.00,
+        fixedElecThreePhaseAnnual: 195.00,
+        waterNormalRate: 1.3965,
+        waterExcessRate: 5.1395,
+        waterNormalAllowancePerPerson: 33,
+        fixedWaterServiceAnnual: 59.00
+      },
+      domestic: {
+        elec: [
+          { min: 0, max: 2000, rate: 0.1365, name: 'Band 1 (0 – 2,000 kWh/yr)' },
+          { min: 2000, max: 6000, rate: 0.1673, name: 'Band 2 (2,001 – 6,000 kWh/yr)' },
+          { min: 6000, max: 10000, rate: 0.2023, name: 'Band 3 (6,001 – 10,000 kWh/yr)' },
+          { min: 10000, max: 20000, rate: 0.4180, name: 'Band 4 (10,001 – 20,000 kWh/yr)' },
+          { min: 20000, max: Infinity, rate: 0.6860, name: 'Band 5 (> 20,000 kWh/yr)' }
+        ],
+        fixedElecSinglePhaseAnnual: 65.00,
+        fixedElecThreePhaseAnnual: 195.00,
+        waterNormalRate: 2.5600,
+        waterExcessRate: 5.1395,
+        waterNormalAllowanceTotal: 33,
+        fixedWaterServiceAnnual: 59.00
+      }
+    };
+
+    /* Application State */
+    let readings = [];
+    let config = {
+      accountType: 'residential',
+      residents: 2,
+      elecMeterType: 'single',
+      includeWaterRent: true,
+      yearBasis: 365,
+      directDebit: false,
+      cycleStartDate: '',
+      cycleDays: 60
+    };
+
+    let lastElecVal = null;
+    let lastWaterVal = null;
+    let pendingDeleteId = null;
+    let timelineChartInstance = null;
+    let payoffChartInstance = null;
+    let diurnalChartInstance = null;
+    let currentChartTab = 'elec';
+    let currentIntradayView = 'grouped';
+    let currentMainTab = 'all';
+
+    /* ========================================================
+       INITIALIZATION & THEME
+    ======================================================== */
+    window.addEventListener('DOMContentLoaded', () => {
+      initTheme();
+      loadStateFromStorage();
+      initDateTimeInputs();
+      updateUI();
+    });
+
+    function initTheme() {
+      const savedTheme = localStorage.getItem('arms_theme');
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
+        document.documentElement.classList.add('dark');
+        document.getElementById('theme-icon').className = 'ph-bold ph-sun text-base text-amber-400';
+      } else {
+        document.documentElement.classList.remove('dark');
+        document.getElementById('theme-icon').className = 'ph-bold ph-moon text-base';
+      }
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('arms_theme', isDark ? 'dark' : 'light');
+      document.getElementById('theme-icon').className = isDark
+        ? 'ph-bold ph-sun text-base text-amber-400'
+        : 'ph-bold ph-moon text-base';
+      if (readings.length >= 2) {
+        renderCharts(analyzeData());
+      }
+    }
+
+    function setMainTab(tab) {
+      currentMainTab = tab;
+      const tabs = ['all', 'billing', 'intraday', 'ledger'];
+      tabs.forEach(t => {
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (t === tab) {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs transition-all flex items-center gap-1.5';
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all flex items-center gap-1.5';
+        }
+      });
+
+      const secBill = document.getElementById('section-billing');
+      const secIntra = document.getElementById('section-intraday');
+      const secLedger = document.getElementById('section-ledger');
+
+      secBill.classList.toggle('hidden', tab !== 'all' && tab !== 'billing');
+      secIntra.classList.toggle('hidden', tab !== 'all' && tab !== 'intraday');
+      secLedger.classList.toggle('hidden', tab !== 'all' && tab !== 'ledger');
+
+      if (tab === 'all' || tab === 'intraday' || tab === 'billing') {
+        renderCharts(analyzeData());
+      }
+    }
+
+    function initDateTimeInputs() {
+      const dateEl = document.getElementById('input-date');
+      const timeEl = document.getElementById('input-time');
+      if (!dateEl.value || !timeEl.value) {
+        setNow();
+      }
+    }
+
+    function setNow() {
+      const now = new Date();
+      const yr = now.getFullYear();
+      const mo = String(now.getMonth() + 1).padStart(2, '0');
+      const da = String(now.getDate()).padStart(2, '0');
+      const hr = String(now.getHours()).padStart(2, '0');
+      const mi = String(now.getMinutes()).padStart(2, '0');
+      document.getElementById('input-date').value = `${yr}-${mo}-${da}`;
+      document.getElementById('input-time').value = `${hr}:${mi}`;
+    }
+
+    function copyLastReading(type) {
+      if (type === 'elec' && lastElecVal !== null) {
+        document.getElementById('input-elec').value = lastElecVal;
+        document.getElementById('input-elec').focus();
+      } else if (type === 'water' && lastWaterVal !== null) {
+        document.getElementById('input-water').value = lastWaterVal;
+        document.getElementById('input-water').focus();
+      }
+    }
+
+    /* ========================================================
+       STORAGE & SETTINGS
+    ======================================================== */
+    function loadStateFromStorage() {
+      try {
+        const storedConfig = localStorage.getItem('arms_utility_config_v2');
+        if (storedConfig) {
+          config = { ...config, ...JSON.parse(storedConfig) };
+        }
+        const storedReadings = localStorage.getItem('arms_utility_readings_v2');
+        if (storedReadings) {
+          readings = JSON.parse(storedReadings);
+        } else {
+          const legacy = localStorage.getItem('electricity_readings_v1');
+          if (legacy) readings = JSON.parse(legacy);
+        }
+      } catch (err) {
+        console.error('Storage error:', err);
+      }
+      syncSettingsForm();
+    }
+
+    function saveStateToStorage() {
+      try {
+        localStorage.setItem('arms_utility_config_v2', JSON.stringify(config));
+        localStorage.setItem('arms_utility_readings_v2', JSON.stringify(readings));
+      } catch (err) {
+        showToast('Storage write failed', 'error');
+      }
+    }
+
+    function syncSettingsForm() {
+      document.getElementById('setting-account-type').value = config.accountType;
+      document.getElementById('setting-residents').value = config.residents;
+      document.getElementById('setting-elec-meter').value = config.elecMeterType || 'single';
+      document.getElementById('setting-water-rent').value = (config.includeWaterRent !== false) ? 'standard' : 'none';
+      document.getElementById('setting-year-basis').value = config.yearBasis;
+      document.getElementById('setting-direct-debit').checked = config.directDebit;
+      document.getElementById('setting-cycle-start').value = config.cycleStartDate || '';
+      document.getElementById('setting-cycle-days').value = String(getCycleDays());
+    }
+
+    /* Reads every settings field into a config-shaped object (used by both
+       Apply and the live impact preview) */
+    function readSettingsForm() {
+      const cycleDaysVal = parseInt(document.getElementById('setting-cycle-days').value, 10);
+      return {
+        ...config,
+        accountType: document.getElementById('setting-account-type').value,
+        residents: Math.max(1, parseInt(document.getElementById('setting-residents').value, 10) || 1),
+        elecMeterType: document.getElementById('setting-elec-meter').value,
+        includeWaterRent: document.getElementById('setting-water-rent').value === 'standard',
+        yearBasis: parseInt(document.getElementById('setting-year-basis').value, 10) || 365,
+        directDebit: document.getElementById('setting-direct-debit').checked,
+        cycleStartDate: document.getElementById('setting-cycle-start').value || '',
+        cycleDays: [59, 60, 61].includes(cycleDaysVal) ? cycleDaysVal : 60
+      };
+    }
+
+    function saveSettings() {
+      const pending = readSettingsForm();
+
+      if (pending.cycleStartDate) {
+        const chosen = new Date(`${pending.cycleStartDate}T00:00:00`);
+        const lastReading = readings.length ? new Date(readings[readings.length - 1].timestamp) : null;
+        if (lastReading && chosen > lastReading) {
+          showToast('Initial date cannot be after your final reading', 'error');
+          return;
+        }
+      }
+
+      config = { ...config, ...pending };
+      saveStateToStorage();
+      closeModal('settings-modal');
+      updateUI();
+      showToast('Settings updated', 'success');
+    }
+
+    /* Live impact of the pending settings on the current bill */
+    function renderSettingsPreview() {
+      const el = (id) => document.getElementById(id);
+      if (!el('pv-total')) return;
+
+      const pending = readSettingsForm();
+      const set = (id, txt) => { const n = el(id); if (n) n.innerText = txt; };
+
+      if (readings.length < 2) {
+        set('pv-window', '-');
+        set('pv-units', '-');
+        set('pv-elec', '€0.00');
+        set('pv-eco', '-€0.00');
+        set('pv-elec-rent', '€0.00');
+        set('pv-water', '€0.00');
+        set('pv-water-rent', '€0.00');
+        set('pv-dd', '-€0.00');
+        set('pv-total', '€0.00');
+        set('pv-delta', 'Log two readings to preview');
+        return;
+      }
+
+      const current = analyzeData();
+      const next = analyzeData(pending);
+
+      set('pv-window', `${next.daysSpan.toFixed(2)} days`);
+      set('pv-units', `${next.totalElecKwh.toFixed(1)} kWh • ${next.totalWaterM3.toFixed(2)} m³`);
+      set('pv-elec', `€${(next.elecCostGross - next.ecoDiscount).toFixed(2)}`);
+      set('pv-eco', `-€${next.ecoDiscount.toFixed(2)}`);
+      set('pv-elec-rent', `€${next.elecServiceFee.toFixed(2)}`);
+      set('pv-water', `€${next.waterCostGross.toFixed(2)}`);
+      set('pv-water-rent', `€${next.waterServiceFee.toFixed(2)}`);
+      set('pv-dd', `-€${next.directDebitDiscount.toFixed(2)}`);
+      set('pv-total', `€${next.grandTotal.toFixed(2)}`);
+
+      const delta = next.grandTotal - current.grandTotal;
+      const deltaEl = el('pv-delta');
+      if (deltaEl) {
+        if (Math.abs(delta) < 0.005) {
+          deltaEl.innerText = 'No change vs current settings';
+          deltaEl.className = 'mt-1 text-2xs font-mono font-semibold text-slate-500 dark:text-slate-400';
+        } else {
+          deltaEl.innerText = `${delta > 0 ? '+' : '−'}€${Math.abs(delta).toFixed(2)} vs current (€${current.grandTotal.toFixed(2)})`;
+          deltaEl.className = `mt-1 text-2xs font-mono font-semibold ${delta > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`;
+        }
+      }
+    }
+
+    function bindSettingsPreview() {
+      const modal = document.getElementById('settings-modal');
+      if (!modal || modal.dataset.previewBound === '1') return;
+      modal.dataset.previewBound = '1';
+      modal.addEventListener('input', renderSettingsPreview);
+      modal.addEventListener('change', renderSettingsPreview);
+    }
+
+    /* ========================================================
+       FORM SUBMISSION (DATE/TIME KEPT INTACT)
+    ======================================================== */
+    function resetCycleStart() {
+      document.getElementById('setting-cycle-start').value = '';
+      renderSettingsPreview();
+      showToast('Initial date cleared — apply to save', 'info');
+    }
+
+    function handleFormSubmit(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('form-error');
+      errEl.classList.add('hidden');
+      errEl.innerText = '';
+
+      const dateVal = document.getElementById('input-date').value;
+      const timeVal = document.getElementById('input-time').value;
+      const elecVal = document.getElementById('input-elec').value;
+      const waterVal = document.getElementById('input-water').value;
+      const noteVal = document.getElementById('input-note').value.trim();
+
+      if (!dateVal || !timeVal) {
+        showFormError('Please select both a date and a time.');
+        return;
+      }
+      if (elecVal === '' && waterVal === '') {
+        showFormError('Enter at least an Electricity (kWh) or Water (m³) reading.');
+        return;
+      }
+
+      const combinedISO = new Date(`${dateVal}T${timeVal}`).toISOString();
+      const parsedElec = elecVal !== '' ? parseFloat(elecVal) : null;
+      const parsedWater = waterVal !== '' ? parseFloat(waterVal) : null;
+
+      if (parsedElec !== null && (isNaN(parsedElec) || parsedElec < 0)) {
+        showFormError('Electricity reading must be a valid non-negative number.');
+        return;
+      }
+      if (parsedWater !== null && (isNaN(parsedWater) || parsedWater < 0)) {
+        showFormError('Water reading must be a valid non-negative number.');
+        return;
+      }
+
+      readings.push({
+        id: 'log_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+        timestamp: combinedISO,
+        elecReading: parsedElec,
+        waterReading: parsedWater,
+        note: noteVal
+      });
+
+      sortReadings();
+      saveStateToStorage();
+
+      // Clear meter values and note, keep date & time untouched
+      document.getElementById('input-elec').value = '';
+      document.getElementById('input-water').value = '';
+      document.getElementById('input-note').value = '';
+
+      updateUI();
+      showToast('Reading logged (Date & time preserved)', 'success');
+    }
+
+    function showFormError(msg) {
+      const errEl = document.getElementById('form-error');
+      errEl.innerText = msg;
+      errEl.classList.remove('hidden');
+    }
+
+    function sortReadings() {
+      readings.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+    }
+
+    /* ========================================================
+       EDITING & DELETING RECORDS
+    ======================================================== */
+    function editReading(id) {
+      const entry = readings.find(r => r.id === id);
+      if (!entry) return;
+
+      const d = new Date(entry.timestamp);
+      const yr = d.getFullYear();
+      const mo = String(d.getMonth() + 1).padStart(2, '0');
+      const da = String(d.getDate()).padStart(2, '0');
+      const hr = String(d.getHours()).padStart(2, '0');
+      const mi = String(d.getMinutes()).padStart(2, '0');
+
+      document.getElementById('edit-id').value = entry.id;
+      document.getElementById('edit-date').value = `${yr}-${mo}-${da}`;
+      document.getElementById('edit-time').value = `${hr}:${mi}`;
+      document.getElementById('edit-elec').value = entry.elecReading !== null ? entry.elecReading : '';
+      document.getElementById('edit-water').value = entry.waterReading !== null ? entry.waterReading : '';
+      document.getElementById('edit-note').value = entry.note || '';
+
+      openModal('edit-modal');
+    }
+
+    function handleEditSubmit(e) {
+      e.preventDefault();
+      const id = document.getElementById('edit-id').value;
+      const dateVal = document.getElementById('edit-date').value;
+      const timeVal = document.getElementById('edit-time').value;
+      const elecVal = document.getElementById('edit-elec').value;
+      const waterVal = document.getElementById('edit-water').value;
+      const noteVal = document.getElementById('edit-note').value.trim();
+
+      const idx = readings.findIndex(r => r.id === id);
+      if (idx === -1) return;
+
+      readings[idx] = {
+        ...readings[idx],
+        timestamp: new Date(`${dateVal}T${timeVal}`).toISOString(),
+        elecReading: elecVal !== '' ? parseFloat(elecVal) : null,
+        waterReading: waterVal !== '' ? parseFloat(waterVal) : null,
+        note: noteVal
+      };
+
+      sortReadings();
+      saveStateToStorage();
+      closeModal('edit-modal');
+      updateUI();
+      showToast('Reading updated', 'success');
+    }
+
+    function requestDeleteReading(id) {
+      const entry = readings.find(r => r.id === id);
+      if (!entry) return;
+      pendingDeleteId = id;
+
+      const d = new Date(entry.timestamp);
+      const dtStr = `${formatDateShort(d)} ${formatTime(d)}`;
+      const parts = [];
+      if (entry.elecReading !== null) parts.push(`${entry.elecReading.toFixed(2)} kWh`);
+      if (entry.waterReading !== null) parts.push(`${entry.waterReading.toFixed(3)} m³`);
+
+      document.getElementById('delete-record-details').innerText =
+        `Delete reading from ${dtStr}${parts.length ? ' (' + parts.join(', ') + ')' : ''}?`;
+      openModal('delete-record-modal');
+    }
+
+    function confirmDeleteRecord() {
+      if (!pendingDeleteId) return;
+      readings = readings.filter(r => r.id !== pendingDeleteId);
+      pendingDeleteId = null;
+      saveStateToStorage();
+      closeModal('delete-record-modal');
+      updateUI();
+      showToast('Reading deleted', 'info');
+    }
+
+    function confirmClearData() {
+      readings = [];
+      localStorage.removeItem('arms_utility_readings_v2');
+      localStorage.removeItem('electricity_readings_v1');
+      closeModal('clear-modal');
+      updateUI();
+      showToast('All stored readings wiped', 'info');
+    }
+
+    /* ========================================================
+       DATED CSV & JSON EXPORT / RESTORE
+    ======================================================== */
+    function getDateRangeForFilename() {
+      if (!readings || readings.length === 0) return 'empty';
+      sortReadings();
+      const firstD = readings[0].timestamp.slice(0, 10);
+      const lastD = readings[readings.length - 1].timestamp.slice(0, 10);
+      return firstD === lastD ? firstD : `${firstD}_to_${lastD}`;
+    }
+
+    function exportCSV() {
+      if (readings.length === 0) {
+        showToast('No readings to export', 'error');
+        return;
+      }
+      sortReadings();
+      const dateRange = getDateRangeForFilename();
+      const filename = `arms_utility_${dateRange}.csv`;
+
+      let csv = 'ID,Timestamp,Date_Local,Time_Local,Electricity_kWh,Water_m3,Note\n';
+      readings.forEach(r => {
+        const d = new Date(r.timestamp);
+        const dateLocal = d.toLocaleDateString();
+        const timeLocal = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        csv += `"${r.id}","${r.timestamp}","${dateLocal}","${timeLocal}",${r.elecReading !== null ? r.elecReading : ''},${r.waterReading !== null ? r.waterReading : ''},"${(r.note || '').replace(/"/g, '""')}"\n`;
+      });
+
+      downloadFile(csv, filename, 'text/csv');
+      closeDropdown('export-menu');
+      showToast(`Exported ${filename}`, 'success');
+    }
+
+    function exportJSON() {
+      if (readings.length === 0) {
+        showToast('No readings to backup', 'error');
+        return;
+      }
+      sortReadings();
+      const dateRange = getDateRangeForFilename();
+      const filename = `arms_utility_backup_${dateRange}.json`;
+
+      const payload = {
+        readings: readings,
+        config: config,
+        exportedAt: new Date().toISOString()
+      };
+
+      downloadFile(JSON.stringify(payload, null, 2), filename, 'application/json');
+      closeDropdown('export-menu');
+      showToast(`Backup saved: ${filename}`, 'success');
+    }
+
+    function importJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && Array.isArray(parsed.readings)) {
+            readings = parsed.readings.filter(r => r && r.timestamp && (r.elecReading != null || r.waterReading != null));
+            if (parsed.config) {
+              config = { ...config, ...parsed.config };
+              syncSettingsForm();
+            }
+            sortReadings();
+            saveStateToStorage();
+            updateUI();
+            showToast(`Restored ${readings.length} readings`, 'success');
+          } else {
+            showToast('Invalid JSON format', 'error');
+          }
+        } catch (err) {
+          showToast('Failed to parse backup file', 'error');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+      closeDropdown('export-menu');
+    }
+
+    function downloadFile(content, fileName, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    /* ========================================================
+       PRO-RATA & TELEMETRY ANALYTICAL ENGINE
+    ======================================================== */
+    /* ========================================================
+       BILLING PERIOD: INITIAL DATE + CYCLE LENGTH
+       ======================================================== */
+    function getCycleDays(cfg) {
+      const d = parseInt((cfg || config).cycleDays, 10);
+      return [59, 60, 61].includes(d) ? d : 60;
+    }
+
+    function getCycleStart(cfg) {
+      const c = cfg || config;
+      if (c.cycleStartDate) {
+        const d = new Date(`${c.cycleStartDate}T00:00:00`);
+        if (!isNaN(d.getTime())) return d;
+      }
+      return readings.length ? new Date(readings[0].timestamp) : null;
+    }
+
+    /* Meter counter value at a given instant (linearly interpolated) */
+    function meterValueAt(entries, key, when) {
+      if (!entries || !entries.length) return null;
+      const t = when.getTime();
+      let prev = null, curr = null;
+      for (let i = 0; i < entries.length; i++) {
+        const ts = new Date(entries[i].timestamp).getTime();
+        if (ts <= t) { prev = entries[i]; continue; }
+        curr = entries[i];
+        break;
+      }
+      if (!prev) return null;
+      if (!curr) return prev[key];
+      const v0 = prev[key], v1 = curr[key];
+      if (v0 == null || v1 == null) return v0;
+      if (v1 < v0) return v0; // meter rollover: never interpolate backwards
+      const span = new Date(curr.timestamp).getTime() - new Date(prev.timestamp).getTime();
+      if (span <= 0) return v0;
+      const frac = (t - new Date(prev.timestamp).getTime()) / span;
+      return v0 + (v1 - v0) * frac;
+    }
+
+    /* Consumption of a cumulative meter between two instants.
+       Usage logged before `from` is excluded, and a gap between `from`
+       and the first logged reading is extrapolated at the measured rate. */
+    function countUnitsBetween(entries, key, from, to) {
+      if (!entries || entries.length < 2) return 0;
+      const fromMs = from.getTime();
+      const toMs = to.getTime();
+
+      const upto = entries.filter(e => new Date(e.timestamp).getTime() <= toMs);
+      if (upto.length < 2) return 0;
+
+      const first = upto[0];
+      const last = upto[upto.length - 1];
+      const firstMs = new Date(first.timestamp).getTime();
+      const lastMs = new Date(last.timestamp).getTime();
+      const measured = Math.max(0, last[key] - first[key]);
+      const spanDays = Math.max(0, (lastMs - firstMs) / 86400000);
+      const rate = spanDays > 0 ? measured / spanDays : 0;
+
+      if (fromMs <= firstMs) {
+        const gapDays = Math.max(0, (firstMs - fromMs) / 86400000);
+        return measured + rate * gapDays;
+      }
+      const startVal = meterValueAt(upto, key, from);
+      if (startVal === null) return 0;
+      return Math.max(0, last[key] - startVal);
+    }
+
+    function analyzeData(cfg) {
+      const cfgUse = cfg || config;
+      sortReadings();
+      const res = {
+        hasData: readings.length >= 2,
+        totalReadings: readings.length,
+        elecEntries: readings.filter(r => r.elecReading !== null),
+        waterEntries: readings.filter(r => r.waterReading !== null),
+        daysSpan: 0,
+        dayFactor: 0,
+        startDate: null,
+        endDate: null,
+        totalElecKwh: 0,
+        elecDailyRate: 0,
+        elecAvgWatts: 0,
+        minElecWatts: Infinity,
+        minElecInterval: null,
+        maxElecWatts: 0,
+        maxElecInterval: null,
+        elecIntervals: [],
+        totalWaterM3: 0,
+        waterDailyM3: 0,
+        waterDailyLiters: 0,
+        waterIntervals: [],
+        daysMap: {},
+        multiReadingDays: [],
+        diurnalQuadrants: {
+          night: { kwh: 0, hours: 0, watts: 0, pct: 0 },
+          morning: { kwh: 0, hours: 0, watts: 0, pct: 0 },
+          afternoon: { kwh: 0, hours: 0, watts: 0, pct: 0 },
+          evening: { kwh: 0, hours: 0, watts: 0, pct: 0 }
+        },
+        hourlyHistogram: Array(24).fill(0).map(() => ({ kwh: 0, hours: 0, watts: 0 })),
+        elecCostGross: 0,
+        elecServiceFee: 0,
+        elecAnnualServiceRate: 65.00,
+        elecBandsUsed: [],
+        ecoDiscount: 0,
+        ecoEligible: false,
+        ecoCap: 0,
+        waterCostGross: 0,
+        waterServiceFee: 0,
+        directDebitDiscount: 0,
+        grandTotal: 0
+      };
+
+      if (readings.length < 2) {
+        if (readings.length === 1) {
+          res.startDate = new Date(readings[0].timestamp);
+          res.endDate = res.startDate;
+        }
+        return res;
+      }
+
+      res.endDate = new Date(readings[readings.length - 1].timestamp);
+      const customStart = cfgUse.cycleStartDate ? getCycleStart(cfgUse) : null;
+      res.startDate = customStart || new Date(readings[0].timestamp);
+      if (res.startDate > res.endDate) res.startDate = new Date(readings[0].timestamp);
+      const totalHours = Math.max(0.001, (res.endDate - res.startDate) / 3600000);
+      res.daysSpan = totalHours / 24.0;
+
+      // Electricity Intervals
+      const eEntries = res.elecEntries;
+      if (eEntries.length >= 2) {
+        res.totalElecKwh = customStart
+          ? countUnitsBetween(eEntries, 'elecReading', res.startDate, res.endDate)
+          : Math.max(0, eEntries[eEntries.length - 1].elecReading - eEntries[0].elecReading);
+        res.elecDailyRate = res.daysSpan > 0 ? (res.totalElecKwh / res.daysSpan) : 0;
+        res.elecAvgWatts = (res.elecDailyRate / 24) * 1000;
+
+        for (let i = 1; i < eEntries.length; i++) {
+          const prev = eEntries[i - 1];
+          const curr = eEntries[i];
+          const t1 = new Date(prev.timestamp);
+          const t2 = new Date(curr.timestamp);
+          const hours = Math.max(0.0001, (t2 - t1) / 3600000);
+          const delta = curr.elecReading - prev.elecReading;
+          const isRollover = delta < 0;
+          const safeDelta = isRollover ? 0 : delta;
+          const kw = safeDelta / hours;
+          const watts = kw * 1000;
+
+          const item = {
+            id: curr.id,
+            fromTime: t1,
+            toTime: t2,
+            hours: hours,
+            deltaKwh: safeDelta,
+            isRollover: isRollover,
+            kw: kw,
+            watts: watts,
+            note: curr.note || ''
+          };
+          res.elecIntervals.push(item);
+
+          if (!isRollover && hours >= 0.25) {
+            if (watts < res.minElecWatts) {
+              res.minElecWatts = watts;
+              res.minElecInterval = item;
+            }
+            if (watts > res.maxElecWatts) {
+              res.maxElecWatts = watts;
+              res.maxElecInterval = item;
+            }
+          }
+
+          if (!isRollover && hours <= 48) {
+            let cursor = new Date(t1);
+            while (cursor < t2) {
+              const nextHour = new Date(cursor);
+              nextHour.setMinutes(0, 0, 0);
+              nextHour.setHours(nextHour.getHours() + 1);
+              const stepEnd = nextHour < t2 ? nextHour : t2;
+              const stepHours = (stepEnd - cursor) / 3600000;
+              const stepKwh = kw * stepHours;
+              const h = cursor.getHours();
+
+              res.hourlyHistogram[h].kwh += stepKwh;
+              res.hourlyHistogram[h].hours += stepHours;
+
+              if (h >= 0 && h < 6) {
+                res.diurnalQuadrants.night.kwh += stepKwh;
+                res.diurnalQuadrants.night.hours += stepHours;
+              } else if (h >= 6 && h < 12) {
+                res.diurnalQuadrants.morning.kwh += stepKwh;
+                res.diurnalQuadrants.morning.hours += stepHours;
+              } else if (h >= 12 && h < 18) {
+                res.diurnalQuadrants.afternoon.kwh += stepKwh;
+                res.diurnalQuadrants.afternoon.hours += stepHours;
+              } else {
+                res.diurnalQuadrants.evening.kwh += stepKwh;
+                res.diurnalQuadrants.evening.hours += stepHours;
+              }
+              cursor = stepEnd;
+            }
+          }
+        }
+      }
+
+      if (res.minElecWatts === Infinity) res.minElecWatts = 0;
+
+      let totalQuadKwh = res.diurnalQuadrants.night.kwh + res.diurnalQuadrants.morning.kwh + res.diurnalQuadrants.afternoon.kwh + res.diurnalQuadrants.evening.kwh;
+      if (totalQuadKwh > 0) {
+        ['night', 'morning', 'afternoon', 'evening'].forEach(q => {
+          const item = res.diurnalQuadrants[q];
+          item.pct = Math.round((item.kwh / totalQuadKwh) * 100);
+          item.watts = item.hours > 0 ? (item.kwh / item.hours) * 1000 : 0;
+        });
+      }
+
+      for (let h = 0; h < 24; h++) {
+        const item = res.hourlyHistogram[h];
+        item.watts = item.hours > 0 ? (item.kwh / item.hours) * 1000 : 0;
+      }
+
+      // Water Intervals
+      const wEntries = res.waterEntries;
+      if (wEntries.length >= 2) {
+        res.totalWaterM3 = customStart
+          ? countUnitsBetween(wEntries, 'waterReading', res.startDate, res.endDate)
+          : Math.max(0, wEntries[wEntries.length - 1].waterReading - wEntries[0].waterReading);
+        res.waterDailyM3 = res.daysSpan > 0 ? (res.totalWaterM3 / res.daysSpan) : 0;
+        res.waterDailyLiters = res.waterDailyM3 * 1000;
+
+        for (let i = 1; i < wEntries.length; i++) {
+          const prev = wEntries[i - 1];
+          const curr = wEntries[i];
+          const t1 = new Date(prev.timestamp);
+          const t2 = new Date(curr.timestamp);
+          const hours = Math.max(0.0001, (t2 - t1) / 3600000);
+          const delta = curr.waterReading - prev.waterReading;
+          const safeDelta = delta < 0 ? 0 : delta;
+
+          res.waterIntervals.push({
+            id: curr.id,
+            fromTime: t1,
+            toTime: t2,
+            hours: hours,
+            deltaM3: safeDelta,
+            litersPerDay: (safeDelta / (hours / 24)) * 1000,
+            note: curr.note || ''
+          });
+        }
+      }
+
+      // Groupings by Calendar Day
+      readings.forEach(r => {
+        const d = new Date(r.timestamp);
+        const dateKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        if (!res.daysMap[dateKey]) {
+          res.daysMap[dateKey] = { dateKey: dateKey, dateObj: d, entries: [] };
+        }
+        res.daysMap[dateKey].entries.push(r);
+      });
+
+      Object.keys(res.daysMap).sort().forEach(dateKey => {
+        const dayObj = res.daysMap[dateKey];
+        if (dayObj.entries.length >= 2) {
+          dayObj.entries.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+          let dayKwh = 0;
+          let subIntervals = [];
+
+          for (let j = 1; j < dayObj.entries.length; j++) {
+            const p = dayObj.entries[j - 1];
+            const c = dayObj.entries[j];
+            if (p.elecReading !== null && c.elecReading !== null) {
+              const dt1 = new Date(p.timestamp);
+              const dt2 = new Date(c.timestamp);
+              const hrs = (dt2 - dt1) / 3600000;
+              const dKwh = Math.max(0, c.elecReading - p.elecReading);
+              dayKwh += dKwh;
+              subIntervals.push({
+                fromTime: dt1,
+                toTime: dt2,
+                hours: hrs,
+                deltaKwh: dKwh,
+                watts: hrs > 0 ? (dKwh / hrs) * 1000 : 0,
+                note: c.note || ''
+              });
+            }
+          }
+
+          dayObj.totalDayKwh = dayKwh;
+          dayObj.subIntervals = subIntervals;
+          res.multiReadingDays.push(dayObj);
+        }
+      });
+
+      // Strict Pro-Rata ARMS Billing
+      Object.assign(res, computeBill(res.totalElecKwh, res.totalWaterM3, res.daysSpan, cfgUse));
+
+      return res;
+    }
+
+    /* ========================================================
+       PRO-RATA BILL ENGINE (reusable for any time window)
+       ======================================================== */
+    function computeBill(elecTotalKwh, waterTotalM3, daysSpan, cfg) {
+      const c = cfg || config;
+      const tariff = TARIFFS[c.accountType] || TARIFFS.residential;
+      const billingDays = Math.max(0.0001, daysSpan);
+      const yearBasis = c.yearBasis || 365;
+      const dayFactor = billingDays / yearBasis;
+
+      let elecCostGross = 0;
+      let remainingUnits = Math.max(0, elecTotalKwh);
+      const elecBandsUsed = tariff.elec.map(band => {
+        const annualBandAllowance = band.max === Infinity ? Infinity : (band.max - band.min);
+        const proRataBandQuota = annualBandAllowance === Infinity ? Infinity : (annualBandAllowance * dayFactor);
+        const unitsInBand = Math.min(remainingUnits, proRataBandQuota);
+        remainingUnits = Math.max(0, remainingUnits - unitsInBand);
+        const cost = unitsInBand * band.rate;
+        elecCostGross += cost;
+
+        return {
+          name: band.name,
+          annualQuota: annualBandAllowance,
+          rate: band.rate,
+          quota: proRataBandQuota,
+          used: unitsInBand,
+          cost: cost
+        };
+      });
+
+      // Pro-Rata Eco-Reduction
+      const ecoCap = 1750 * c.residents * dayFactor;
+      let ecoEligible = false;
+      let ecoDiscount = 0;
+      if (c.accountType === 'residential' && c.residents >= 2) {
+        if (elecTotalKwh <= ecoCap && elecTotalKwh > 0) {
+          ecoEligible = true;
+          const tier1ProRataQuota = 1000 * dayFactor;
+          const u1 = Math.min(elecTotalKwh, tier1ProRataQuota);
+          const u2 = Math.max(0, elecTotalKwh - u1);
+          const b1Rate = tariff.elec[0].rate;
+          ecoDiscount = (u1 * b1Rate * 0.25) + (u2 * b1Rate * 0.15);
+        }
+      }
+
+      // Pro-Rata Water Billing
+      const annualWaterQuota = (c.accountType === 'residential'
+        ? tariff.waterNormalAllowancePerPerson * c.residents
+        : tariff.waterNormalAllowanceTotal);
+      const waterNormalAllowance = annualWaterQuota * dayFactor;
+
+      let waterNormalUsed = 0;
+      let waterExcessUsed = 0;
+      let waterCostGross = 0;
+      if (waterTotalM3 > 0) {
+        const wNorm = Math.min(waterTotalM3, waterNormalAllowance);
+        const wExcess = Math.max(0, waterTotalM3 - waterNormalAllowance);
+        waterNormalUsed = wNorm;
+        waterExcessUsed = wExcess;
+        waterCostGross = (wNorm * tariff.waterNormalRate) + (wExcess * tariff.waterExcessRate);
+      }
+
+      // Pro-Rata Fixed Electricity Meter Rent
+      let annualElecRent = 0;
+      if (c.elecMeterType === 'three') annualElecRent = tariff.fixedElecThreePhaseAnnual;
+      else if (c.elecMeterType === 'none') annualElecRent = 0;
+      else annualElecRent = tariff.fixedElecSinglePhaseAnnual;
+      const elecServiceFee = annualElecRent * dayFactor;
+
+      // Pro-Rata Fixed WSC Service Fee
+      const waterServiceFee = (c.includeWaterRent !== false) ? (tariff.fixedWaterServiceAnnual * dayFactor) : 0;
+
+      const subtotal = Math.max(0, (elecCostGross - ecoDiscount) + elecServiceFee + waterCostGross + waterServiceFee);
+      let directDebitDiscount = 0;
+      if (c.directDebit && subtotal > 0) {
+        directDebitDiscount = Math.min(subtotal, Math.max(3.00, subtotal * 0.02));
+      }
+
+      return {
+        dayFactor: dayFactor,
+        elecBandsUsed: elecBandsUsed,
+        elecCostGross: elecCostGross,
+        ecoCap: ecoCap,
+        ecoEligible: ecoEligible,
+        ecoDiscount: ecoDiscount,
+        waterNormalAllowance: waterNormalAllowance,
+        waterNormalUsed: waterNormalUsed,
+        waterExcessUsed: waterExcessUsed,
+        waterCostGross: waterCostGross,
+        elecAnnualServiceRate: annualElecRent,
+        elecServiceFee: elecServiceFee,
+        waterServiceFee: waterServiceFee,
+        subtotal: subtotal,
+        directDebitDiscount: directDebitDiscount,
+        grandTotal: Math.max(0, subtotal - directDebitDiscount)
+      };
+    }
+
+    /* ========================================================
+       UI RENDERING
+    ======================================================== */
+    function updateUI() {
+      const data = analyzeData();
+
+      // Update Quick Tap-to-Fill Last Reading Chips
+      const elecBtn = document.getElementById('prev-elec-btn');
+      const waterBtn = document.getElementById('prev-water-btn');
+      if (readings.length > 0) {
+        const lastWithElec = [...readings].reverse().find(r => r.elecReading !== null);
+        const lastWithWater = [...readings].reverse().find(r => r.waterReading !== null);
+        if (lastWithElec) {
+          lastElecVal = lastWithElec.elecReading;
+          elecBtn.innerText = `Last: ${lastElecVal.toFixed(2)}`;
+          elecBtn.classList.remove('hidden');
+        } else {
+          lastElecVal = null;
+          elecBtn.classList.add('hidden');
+        }
+        if (lastWithWater) {
+          lastWaterVal = lastWithWater.waterReading;
+          waterBtn.innerText = `Last: ${lastWaterVal.toFixed(3)}`;
+          waterBtn.classList.remove('hidden');
+        } else {
+          lastWaterVal = null;
+          waterBtn.classList.add('hidden');
+        }
+      } else {
+        lastElecVal = null;
+        lastWaterVal = null;
+        elecBtn.classList.add('hidden');
+        waterBtn.classList.add('hidden');
+      }
+
+      document.getElementById('storage-status-text').innerText = `${readings.length} reading${readings.length === 1 ? '' : 's'} stored`;
+      document.getElementById('header-account-pill').innerText = `${config.accountType} (${config.residents}p)`;
+      document.getElementById('tab-ledger-count').innerText = readings.length;
+
+      const emptyCard = document.getElementById('empty-state-card');
+      const dashContainer = document.getElementById('dashboard-container');
+
+      if (!data.hasData) {
+        dashContainer.classList.add('hidden');
+        emptyCard.classList.remove('hidden');
+        const badgeWrap = document.getElementById('baseline-badge-wrap');
+        if (readings.length === 1) {
+          document.getElementById('empty-title').innerText = 'Baseline Reading Recorded';
+          document.getElementById('empty-desc').innerText = 'Log a second reading at a later time or date to activate pro-rata bill computation and power draw telemetry.';
+          badgeWrap.classList.remove('hidden');
+          document.getElementById('baseline-badge-text').innerText = `Start: ${new Date(readings[0].timestamp).toLocaleString()}`;
+        } else {
+          document.getElementById('empty-title').innerText = 'Ready to Track Your Utilities';
+          document.getElementById('empty-desc').innerText = 'Enter your electricity (kWh) or water (m³) meter reading above—or restore a JSON backup—to calculate pro-rata ARMS bills, standby phantom loads, and diurnal usage profiles.';
+          badgeWrap.classList.add('hidden');
+        }
+        return;
+      }
+
+      emptyCard.classList.add('hidden');
+      dashContainer.classList.remove('hidden');
+
+      // Hero KPIs
+      document.getElementById('kpi-days-pill').innerText = `${data.daysSpan.toFixed(2)}d`;
+      document.getElementById('stat-days-span').innerText = `${data.daysSpan.toFixed(2)} days`;
+      document.getElementById('stat-dates-range').innerText = `${formatDateShort(data.startDate)} → ${formatDateShort(data.endDate)}`;
+      document.getElementById('stat-total-elec').innerText = data.totalElecKwh.toFixed(2);
+      document.getElementById('stat-elec-rate').innerText = `${data.elecDailyRate.toFixed(2)} kWh/d • ${data.elecAvgWatts.toFixed(0)} W`;
+      document.getElementById('stat-total-water').innerText = data.totalWaterM3.toFixed(3);
+      document.getElementById('stat-water-rate').innerText = `${data.waterDailyLiters.toFixed(0)} L/day avg`;
+      document.getElementById('stat-grand-total').innerText = `€${data.grandTotal.toFixed(2)}`;
+      document.getElementById('stat-bill-summary').innerText = `Elec €${(data.elecCostGross - data.ecoDiscount + data.elecServiceFee).toFixed(2)} • Water €${(data.waterCostGross + data.waterServiceFee).toFixed(2)}`;
+
+      // Pro-Rata Statement Receipt
+      const meterLabel = config.elecMeterType === 'three' ? 'Three-Phase' : (config.elecMeterType === 'none' ? 'No Elec Rent' : 'Single-Phase');
+      document.getElementById('receipt-profile-sub').innerText = `${config.accountType.charAt(0).toUpperCase() + config.accountType.slice(1)} • ${config.residents} Resident${config.residents > 1 ? 's' : ''} • ${meterLabel}`;
+
+      const netElecUnits = Math.max(0, data.elecCostGross - data.ecoDiscount);
+      const totalRents = data.elecServiceFee + data.waterServiceFee;
+      const totalWaterUnits = data.waterCostGross;
+      const barTotal = Math.max(0.01, netElecUnits + totalRents + totalWaterUnits);
+
+      document.getElementById('cost-breakdown-bar').innerHTML = `
+        <div class="bg-amber-500 h-full transition-all duration-300" style="width: ${(netElecUnits / barTotal) * 100}%"></div>
+        <div class="bg-indigo-500 h-full transition-all duration-300" style="width: ${(totalRents / barTotal) * 100}%"></div>
+        <div class="bg-cyan-500 h-full transition-all duration-300" style="width: ${(totalWaterUnits / barTotal) * 100}%"></div>
+      `;
+
+      document.getElementById('rec-elec-gross').innerText = `€${data.elecCostGross.toFixed(2)}`;
+      document.getElementById('rec-eco-disc').innerText = `-€${data.ecoDiscount.toFixed(2)}`;
+      document.getElementById('rec-elec-rent').innerText = `€${data.elecServiceFee.toFixed(2)}`;
+      document.getElementById('rec-water-gross').innerText = `€${data.waterCostGross.toFixed(2)}`;
+      document.getElementById('rec-water-rent').innerText = `€${data.waterServiceFee.toFixed(2)}`;
+      document.getElementById('rec-dd-disc').innerText = `-€${data.directDebitDiscount.toFixed(2)}`;
+      document.getElementById('rec-grand-total').innerText = `€${data.grandTotal.toFixed(2)}`;
+
+      // Pro-Rata Badges & Labels
+      document.getElementById('badge-prorata-factor').innerText = `× ${data.daysSpan.toFixed(2)} / ${config.yearBasis}d`;
+      document.getElementById('label-elec-service-fee').innerText = `ARMS Meter Rent (€${data.elecAnnualServiceRate} × ${data.daysSpan.toFixed(1)}d ÷ ${config.yearBasis}):`;
+      document.getElementById('stat-elec-service-fee').innerText = `€${data.elecServiceFee.toFixed(2)}`;
+      document.getElementById('label-water-service-fee').innerText = config.includeWaterRent !== false
+        ? `WSC Service Fee (€59 × ${data.daysSpan.toFixed(1)}d ÷ ${config.yearBasis}):`
+        : `WSC Service Fee (Excluded in settings):`;
+      document.getElementById('stat-water-service-fee').innerText = `€${data.waterServiceFee.toFixed(2)}`;
+
+      // Diurnal Quadrants
+      document.getElementById('badge-multi-days').innerText = `${data.multiReadingDays.length} Multi Days`;
+      const q = data.diurnalQuadrants;
+      document.getElementById('quad-night-kwh').innerText = `${q.night.kwh.toFixed(1)} kWh`;
+      document.getElementById('quad-night-pct').innerText = `${q.night.pct}%`;
+      document.getElementById('quad-night-watts').innerText = `${q.night.watts.toFixed(0)} W`;
+      document.getElementById('bar-night').style.width = `${q.night.pct}%`;
+
+      document.getElementById('quad-morn-kwh').innerText = `${q.morning.kwh.toFixed(1)} kWh`;
+      document.getElementById('quad-morn-pct').innerText = `${q.morning.pct}%`;
+      document.getElementById('quad-morn-watts').innerText = `${q.morning.watts.toFixed(0)} W`;
+      document.getElementById('bar-morn').style.width = `${q.morning.pct}%`;
+
+      document.getElementById('quad-aft-kwh').innerText = `${q.afternoon.kwh.toFixed(1)} kWh`;
+      document.getElementById('quad-aft-pct').innerText = `${q.afternoon.pct}%`;
+      document.getElementById('quad-aft-watts').innerText = `${q.afternoon.watts.toFixed(0)} W`;
+      document.getElementById('bar-aft').style.width = `${q.afternoon.pct}%`;
+
+      document.getElementById('quad-eve-kwh').innerText = `${q.evening.kwh.toFixed(1)} kWh`;
+      document.getElementById('quad-eve-pct').innerText = `${q.evening.pct}%`;
+      document.getElementById('quad-eve-watts').innerText = `${q.evening.watts.toFixed(0)} W`;
+      document.getElementById('bar-eve').style.width = `${q.evening.pct}%`;
+
+      renderIntradayDays(data.multiReadingDays);
+
+      // Power Stats
+      document.getElementById('stat-min-watts').innerText = `${data.minElecWatts.toFixed(0)} W`;
+      if (data.minElecInterval) {
+        document.getElementById('stat-min-window').innerText = `${formatDateShort(data.minElecInterval.fromTime)} ${formatTime(data.minElecInterval.fromTime)} → ${formatTime(data.minElecInterval.toTime)}`;
+      }
+      const vampireKwh = (data.minElecWatts * 24 * 365) / 1000;
+      document.getElementById('stat-vampire-annual-kwh').innerText = `${vampireKwh.toFixed(0)} kWh/yr`;
+      document.getElementById('stat-vampire-annual-cost').innerText = `€${(vampireKwh * TARIFFS[config.accountType].elec[0].rate).toFixed(2)}/yr`;
+
+      document.getElementById('stat-max-watts').innerText = `${data.maxElecWatts.toFixed(0)} W`;
+      if (data.maxElecInterval) {
+        document.getElementById('stat-max-window').innerText = `${formatDateShort(data.maxElecInterval.toTime)} ${formatTime(data.maxElecInterval.fromTime)} → ${formatTime(data.maxElecInterval.toTime)}`;
+      }
+      document.getElementById('stat-max-burn-rate').innerText = `~€${((data.maxElecWatts / 1000) * TARIFFS[config.accountType].elec[1].rate).toFixed(2)}/hr`;
+
+      // Eco Reduction
+      const ecoCapDaily = (1750 * config.residents) / config.yearBasis;
+      document.getElementById('stat-eco-daily-cap').innerText = `${ecoCapDaily.toFixed(2)} kWh/d`;
+      document.getElementById('stat-eco-discount-val').innerText = `-€${data.ecoDiscount.toFixed(2)}`;
+      const ecoBadge = document.getElementById('badge-eco-status');
+      if (config.accountType !== 'residential' || config.residents < 2) {
+        ecoBadge.className = 'px-2 py-0.5 rounded-full text-2xs font-semibold bg-slate-500/10 text-slate-500';
+        ecoBadge.innerText = 'Ineligible';
+        document.getElementById('stat-eco-margin').innerText = 'N/A';
+        document.getElementById('stat-eco-desc').innerText = 'Requires Residential ≥2 people';
+      } else if (data.ecoEligible) {
+        const buffer = (data.ecoCap - data.totalElecKwh) / Math.max(1, data.daysSpan);
+        ecoBadge.className = 'px-2 py-0.5 rounded-full text-2xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400';
+        ecoBadge.innerText = 'Qualifying';
+        document.getElementById('stat-eco-margin').innerText = `+${buffer.toFixed(1)} kWh/d safe`;
+        document.getElementById('stat-eco-desc').innerText = `Under pro-rata cap of ${data.ecoCap.toFixed(2)} kWh`;
+      } else {
+        ecoBadge.className = 'px-2 py-0.5 rounded-full text-2xs font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400';
+        ecoBadge.innerText = 'Over Cap';
+        const overPace = data.elecDailyRate - ecoCapDaily;
+        document.getElementById('stat-eco-margin').innerText = `+${overPace.toFixed(1)} kWh/d over`;
+        document.getElementById('stat-eco-desc').innerText = `Exceeds pro-rata cap (${data.ecoCap.toFixed(1)} kWh)`;
+      }
+
+      // Billing Cycle Summary
+      document.getElementById('cycle-len-value').innerText = `${getCycleDays()} days`;
+      document.getElementById('cycle-start-value').innerText = formatDateShort(data.startDate);
+      document.getElementById('cycle-end-value').innerText = formatDateShort(data.endDate);
+      document.getElementById('cycle-units-value').innerText = `${data.totalElecKwh.toFixed(2)} kWh • ${data.totalWaterM3.toFixed(3)} m³`;
+      document.getElementById('cycle-elapsed-value').innerText = `${data.daysSpan.toFixed(2)} days`;
+
+      renderElecBands(data.elecBandsUsed);
+      renderWaterBands(data);
+      renderLedger(data);
+      renderCharts(data);
+    }
+
+    /* ========================================================
+       INTRADAY ACCORDION
+    ======================================================== */
+    function renderIntradayDays(multiDays) {
+      const container = document.getElementById('multi-days-container');
+      if (multiDays.length === 0) {
+        container.innerHTML = `
+          <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 text-center text-2xs text-slate-500 dark:text-slate-400">
+            No days with multiple readings logged yet. Log 2 or more readings on the same day to inspect sub-intervals.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = multiDays.map((day, idx) => {
+        const dateFormatted = new Date(day.dateKey).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+        const subRows = day.subIntervals.map(sub => {
+          const fromStr = formatTime(sub.fromTime);
+          const toStr = formatTime(sub.toTime);
+          const durationStr = sub.hours >= 1 ? `${sub.hours.toFixed(1)}h` : `${Math.round(sub.hours * 60)}m`;
+          const pct = day.totalDayKwh > 0 ? Math.round((sub.deltaKwh / day.totalDayKwh) * 100) : 0;
+
+          return `
+            <div class="py-2.5 px-3 flex items-center justify-between text-2xs border-b border-slate-100 dark:border-slate-800 last:border-none">
+              <div>
+                <span class="font-semibold text-slate-800 dark:text-slate-200">${fromStr} → ${toStr}</span>
+                <span class="text-slate-400 ml-1">(${durationStr})</span>
+                ${sub.note ? `<span class="italic text-slate-500 dark:text-slate-400 block truncate max-w-[160px] sm:max-w-none">${sub.note}</span>` : ''}
+              </div>
+              <div class="text-right">
+                <span class="font-mono font-bold text-slate-900 dark:text-white">${sub.deltaKwh.toFixed(2)} kWh</span>
+                <span class="text-slate-400 text-2xs ml-1">(${pct}%)</span>
+                <span class="block text-2xs font-bold ${sub.watts > 1200 ? 'text-rose-500' : 'text-slate-500 dark:text-slate-400'}">${sub.watts.toFixed(0)} W</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="border border-slate-200/90 dark:border-slate-800 rounded-xl overflow-hidden bg-white dark:bg-slate-900 shadow-2xs">
+            <div onclick="toggleAccordion('day-acc-${idx}')" class="p-3 bg-slate-50/80 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between cursor-pointer select-none transition-colors">
+              <div class="flex items-center gap-2.5">
+                <span class="w-7 h-7 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-extrabold text-2xs">
+                  ${day.entries.length}×
+                </span>
+                <div>
+                  <div class="font-bold text-slate-900 dark:text-white text-xs">${dateFormatted}</div>
+                  <div class="text-2xs text-slate-400">${day.subIntervals.length} interval${day.subIntervals.length > 1 ? 's' : ''}</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-2.5">
+                <div class="text-right font-mono font-extrabold text-indigo-600 dark:text-indigo-400 text-xs">${day.totalDayKwh.toFixed(2)} kWh</div>
+                <i class="ph-bold ph-caret-down text-slate-400 transition-transform duration-200 text-xs" id="icon-day-acc-${idx}"></i>
+              </div>
+            </div>
+            <div id="day-acc-${idx}" class="hidden bg-white dark:bg-slate-900">
+              ${subRows}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleAccordion(id) {
+      const el = document.getElementById(id);
+      const icon = document.getElementById('icon-' + id);
+      if (el) {
+        el.classList.toggle('hidden');
+        if (icon) icon.classList.toggle('rotate-180');
+      }
+    }
+
+    function setIntradayView(view) {
+      currentIntradayView = view;
+      const btnGrouped = document.getElementById('btn-view-grouped');
+      const btnClock = document.getElementById('btn-view-clock');
+      const viewGrouped = document.getElementById('intraday-grouped-view');
+      const viewClock = document.getElementById('intraday-clock-view');
+
+      if (view === 'grouped') {
+        btnGrouped.className = 'px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white font-bold shadow-2xs';
+        btnClock.className = 'px-2.5 py-1 rounded-lg text-slate-600 dark:text-slate-400 font-semibold';
+        viewGrouped.classList.remove('hidden');
+        viewClock.classList.add('hidden');
+      } else {
+        btnClock.className = 'px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white font-bold shadow-2xs';
+        btnGrouped.className = 'px-2.5 py-1 rounded-lg text-slate-600 dark:text-slate-400 font-semibold';
+        viewClock.classList.remove('hidden');
+        viewGrouped.classList.add('hidden');
+        renderDiurnalClockChart();
+      }
+    }
+
+    /* ========================================================
+       PRO-RATA BANDS & PROJECTIONS
+    ======================================================== */
+    function renderElecBands(bands) {
+      const container = document.getElementById('elec-bands-list');
+      container.innerHTML = bands.map(b => {
+        const quotaStr = b.quota === Infinity ? '∞' : `${b.quota.toFixed(3)} kWh`;
+        const pct = b.quota === Infinity ? (b.used > 0 ? 100 : 0) : Math.min(100, Math.round((b.used / b.quota) * 100));
+
+        return `
+          <div class="p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-2xs">
+            <div class="flex justify-between items-center mb-1">
+              <span class="font-bold text-slate-800 dark:text-slate-200 truncate">${b.name}</span>
+              <span class="font-mono text-slate-500 dark:text-slate-400">@ €${b.rate.toFixed(4)}</span>
+            </div>
+            <div class="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden">
+              <div class="bg-amber-500 h-full transition-all duration-300" style="width: ${pct}%"></div>
+            </div>
+            <div class="flex justify-between items-center mt-1 text-slate-500 dark:text-slate-400 font-mono">
+              <span>${b.used.toFixed(3)} / ${quotaStr}</span>
+              <span class="font-bold text-slate-900 dark:text-white">€${b.cost.toFixed(2)}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderWaterBands(data) {
+      const container = document.getElementById('water-bands-list');
+      const tariff = TARIFFS[config.accountType];
+      const normalQuota = data.waterNormalAllowance || 0;
+      const normalUsed = data.waterNormalUsed || 0;
+      const normalPct = normalQuota > 0 ? Math.min(100, Math.round((normalUsed / normalQuota) * 100)) : 0;
+      const excessUsed = data.waterExcessUsed || 0;
+
+      container.innerHTML = `
+        <div class="p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-2xs">
+          <div class="flex justify-between items-center mb-1">
+            <span class="font-bold text-slate-800 dark:text-slate-200">Normal Band (Pro-Rata)</span>
+            <span class="font-mono text-slate-500 dark:text-slate-400">@ €${tariff.waterNormalRate.toFixed(4)}/m³</span>
+          </div>
+          <div class="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden">
+            <div class="bg-cyan-500 h-full transition-all duration-300" style="width: ${normalPct}%"></div>
+          </div>
+          <div class="flex justify-between items-center mt-1 text-slate-500 dark:text-slate-400 font-mono">
+            <span>${normalUsed.toFixed(3)} / ${normalQuota.toFixed(3)} m³</span>
+            <span class="font-bold text-slate-900 dark:text-white">€${(normalUsed * tariff.waterNormalRate).toFixed(2)}</span>
+          </div>
+        </div>
+
+        <div class="p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-2xs">
+          <div class="flex justify-between items-center mb-1">
+            <span class="font-bold text-slate-800 dark:text-slate-200">Excess Band (> Pro-Rata Quota)</span>
+            <span class="font-mono text-slate-500 dark:text-slate-400">@ €${tariff.waterExcessRate.toFixed(4)}/m³</span>
+          </div>
+          <div class="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden">
+            <div class="bg-rose-500 h-full transition-all duration-300" style="width: ${excessUsed > 0 ? 100 : 0}%"></div>
+          </div>
+          <div class="flex justify-between items-center mt-1 text-slate-500 dark:text-slate-400 font-mono">
+            <span>${excessUsed.toFixed(3)} m³ excess</span>
+            <span class="font-bold text-slate-900 dark:text-white">€${(excessUsed * tariff.waterExcessRate).toFixed(2)}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    /* Projects the cost of a window of `days` days at the current consumption pace */
+    function computeProjection(days, data) {
+      const tariff = TARIFFS[config.accountType];
+      const simFactor = days / data.daysSpan;
+      const simElec = data.totalElecKwh * simFactor;
+      const simWater = data.totalWaterM3 * simFactor;
+      const dayFactor = days / config.yearBasis;
+      let remElec = simElec;
+      let simCost = 0;
+
+      tariff.elec.forEach(b => {
+        const quota = (b.max === Infinity ? Infinity : (b.max - b.min) * dayFactor);
+        const used = Math.min(remElec, quota);
+        remElec = Math.max(0, remElec - used);
+        simCost += used * b.rate;
+      });
+
+      let simEco = 0;
+      const simEcoCap = 1750 * config.residents * dayFactor;
+      if (config.accountType === 'residential' && config.residents >= 2 && simElec <= simEcoCap) {
+        const t1Quota = 1000 * dayFactor;
+        const u1 = Math.min(simElec, t1Quota);
+        const u2 = Math.max(0, simElec - u1);
+        simEco = (u1 * tariff.elec[0].rate * 0.25) + (u2 * tariff.elec[0].rate * 0.15);
+      }
+
+      let normalQuota = (config.accountType === 'residential' ? tariff.waterNormalAllowancePerPerson * config.residents : tariff.waterNormalAllowanceTotal) * dayFactor;
+      let wNormal = Math.min(simWater, normalQuota);
+      let wExcess = Math.max(0, simWater - normalQuota);
+      let annualElecRent = config.elecMeterType === 'three' ? tariff.fixedElecThreePhaseAnnual : (config.elecMeterType === 'none' ? 0 : tariff.fixedElecSinglePhaseAnnual);
+      let simElecFixed = annualElecRent * dayFactor;
+
+      let simWaterCost = (wNormal * tariff.waterNormalRate) + (wExcess * tariff.waterExcessRate);
+      let simWaterFixed = (config.includeWaterRent !== false) ? (tariff.fixedWaterServiceAnnual * dayFactor) : 0;
+
+      let net = Math.max(0, (simCost - simEco) + simElecFixed + simWaterCost + simWaterFixed);
+      let dd = (config.directDebit && net > 0) ? Math.min(net, Math.max(3.0, net * 0.02)) : 0;
+      return { cost: Math.max(0, net - dd), elec: simElec, water: simWater };
+    }
+
+    /* ========================================================
+       LEDGER RENDERING
+    ======================================================== */
+    function renderLedger(data) {
+      const searchVal = (document.getElementById('ledger-search')?.value || '').toLowerCase().trim();
+      let reversed = [...readings].reverse();
+
+      if (searchVal) {
+        reversed = reversed.filter(entry => {
+          const dStr = formatDateShort(new Date(entry.timestamp)).toLowerCase();
+          const noteStr = (entry.note || '').toLowerCase();
+          return dStr.includes(searchVal) || noteStr.includes(searchVal) || entry.timestamp.includes(searchVal);
+        });
+      }
+
+      document.getElementById('ledger-count').innerText = `${reversed.length} of ${readings.length}`;
+
+      // Desktop Table
+      const desktopTbody = document.getElementById('ledger-body-desktop');
+      desktopTbody.innerHTML = reversed.map(entry => {
+        const d = new Date(entry.timestamp);
+        const dtStr = `${formatDateShort(d)} ${formatTime(d)}`;
+        const eInt = data.elecIntervals.find(i => i.id === entry.id);
+        const wInt = data.waterIntervals.find(i => i.id === entry.id);
+
+        let elecDelta = '-';
+        let wattsStr = '-';
+        let durStr = '-';
+
+        if (eInt) {
+          elecDelta = eInt.isRollover ? '<span class="text-rose-500">Rollover</span>' : `+${eInt.deltaKwh.toFixed(2)}`;
+          wattsStr = eInt.watts >= 1000 ? `${(eInt.watts / 1000).toFixed(2)} kW` : `${eInt.watts.toFixed(0)} W`;
+          durStr = eInt.hours >= 24 ? `${(eInt.hours / 24).toFixed(1)}d` : `${eInt.hours.toFixed(1)}h`;
+        }
+
+        let waterDelta = '-';
+        if (wInt) {
+          waterDelta = `+${wInt.deltaM3.toFixed(3)}`;
+          if (durStr === '-') durStr = wInt.hours >= 24 ? `${(wInt.hours / 24).toFixed(1)}d` : `${wInt.hours.toFixed(1)}h`;
+        }
+
+        return `
+          <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+            <td class="py-2.5 px-4 font-sans text-slate-900 dark:text-slate-100 font-semibold whitespace-nowrap">${dtStr}</td>
+            <td class="py-2.5 px-3 font-bold text-slate-900 dark:text-white">${entry.elecReading !== null ? entry.elecReading.toFixed(2) : '-'}</td>
+            <td class="py-2.5 px-3 text-amber-600 dark:text-amber-400 font-semibold">${elecDelta}</td>
+            <td class="py-2.5 px-3 text-slate-800 dark:text-slate-200 font-bold">${wattsStr}</td>
+            <td class="py-2.5 px-3 text-cyan-700 dark:text-cyan-400 font-bold">${entry.waterReading !== null ? entry.waterReading.toFixed(3) : '-'}</td>
+            <td class="py-2.5 px-3 text-cyan-600 dark:text-cyan-300">${waterDelta}</td>
+            <td class="py-2.5 px-3 text-slate-500 dark:text-slate-400">${durStr}</td>
+            <td class="py-2.5 px-3 font-sans text-slate-500 dark:text-slate-400 italic truncate max-w-[140px]">${entry.note || '-'}</td>
+            <td class="py-2.5 px-4 text-right whitespace-nowrap">
+              <button onclick="editReading('${entry.id}')" title="Edit entry" class="text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/10 p-1.5 rounded-lg transition-colors mr-1">
+                <i class="ph-bold ph-pencil-simple text-sm"></i>
+              </button>
+              <button onclick="requestDeleteReading('${entry.id}')" title="Delete entry" class="text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 p-1.5 rounded-lg transition-colors">
+                <i class="ph-bold ph-trash text-sm"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      // Mobile Card List
+      const mobileContainer = document.getElementById('ledger-body-mobile');
+      mobileContainer.innerHTML = reversed.map(entry => {
+        const d = new Date(entry.timestamp);
+        const dtStr = `${formatDateShort(d)} ${formatTime(d)}`;
+        const eInt = data.elecIntervals.find(i => i.id === entry.id);
+        const wInt = data.waterIntervals.find(i => i.id === entry.id);
+
+        let elecBadge = '';
+        let waterBadge = '';
+        let loadBadge = '';
+
+        if (eInt) {
+          elecBadge = `<span class="text-amber-600 dark:text-amber-400 font-mono font-bold">+${eInt.deltaKwh.toFixed(2)} kWh</span>`;
+          loadBadge = `<span class="px-1.5 py-0.5 rounded-md font-mono text-2xs font-bold ${eInt.watts > 1200 ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400' : 'bg-slate-200/70 dark:bg-slate-700 text-slate-700 dark:text-slate-200'}">${eInt.watts.toFixed(0)} W</span>`;
+        }
+
+        if (wInt) {
+          waterBadge = `<span class="text-cyan-600 dark:text-cyan-400 font-mono font-bold">+${wInt.deltaM3.toFixed(3)} m³</span>`;
+        }
+
+        return `
+          <div class="p-3.5 bg-white dark:bg-slate-900 space-y-2">
+            <div class="flex items-center justify-between">
+              <div class="font-bold text-xs text-slate-900 dark:text-white">${dtStr}</div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="editReading('${entry.id}')" class="text-2xs text-indigo-600 dark:text-indigo-400 bg-indigo-500/10 px-2.5 py-1 rounded-lg font-bold flex items-center gap-1">
+                  <i class="ph-bold ph-pencil-simple"></i> Edit
+                </button>
+                <button onclick="requestDeleteReading('${entry.id}')" class="text-xs text-rose-500 hover:bg-rose-500/10 p-1.5 rounded-lg">
+                  <i class="ph-bold ph-trash"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 text-2xs font-mono">
+              <div class="bg-slate-50 dark:bg-slate-800/70 p-2 rounded-xl border border-slate-100 dark:border-slate-800">
+                <div class="text-slate-400 font-sans text-2xs">Electricity</div>
+                <div class="font-extrabold text-slate-900 dark:text-white text-xs mt-0.5">${entry.elecReading !== null ? entry.elecReading.toFixed(2) : '-'}</div>
+                <div class="flex items-center justify-between mt-1">${elecBadge || '<span class="text-slate-400">-</span>'} ${loadBadge}</div>
+              </div>
+              <div class="bg-slate-50 dark:bg-slate-800/70 p-2 rounded-xl border border-slate-100 dark:border-slate-800">
+                <div class="text-slate-400 font-sans text-2xs">Water</div>
+                <div class="font-extrabold text-slate-900 dark:text-white text-xs mt-0.5">${entry.waterReading !== null ? entry.waterReading.toFixed(3) : '-'}</div>
+                <div class="mt-1">${waterBadge || '<span class="text-slate-400">-</span>'}</div>
+              </div>
+            </div>
+
+            ${entry.note ? `<div class="text-2xs text-slate-500 dark:text-slate-400 italic">“${entry.note}”</div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    /* ========================================================
+       CHART.JS VISUALIZATIONS (THEME-AWARE)
+    ======================================================== */
+    function getChartThemeColors() {
+      const isDark = document.documentElement.classList.contains('dark');
+      return {
+        textColor: isDark ? '#94a3b8' : '#64748b',
+        gridColor: isDark ? 'rgba(148, 163, 184, 0.1)' : 'rgba(148, 163, 184, 0.2)'
+      };
+    }
+
+    function renderCharts(data) {
+      renderTimelineChart(data);
+      if (currentIntradayView === 'clock') renderDiurnalClockChart(data);
+      renderPayoffChart(data);
+    }
+
+    function switchChartTab(tab) {
+      currentChartTab = tab;
+      const btnE = document.getElementById('btn-chart-elec');
+      const btnW = document.getElementById('btn-chart-water');
+      if (tab === 'elec') {
+        btnE.className = 'px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white font-bold shadow-2xs';
+        btnW.className = 'px-2.5 py-1 rounded-lg text-slate-600 dark:text-slate-400 font-semibold';
+      } else {
+        btnW.className = 'px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white font-bold shadow-2xs';
+        btnE.className = 'px-2.5 py-1 rounded-lg text-slate-600 dark:text-slate-400 font-semibold';
+      }
+      renderTimelineChart(analyzeData());
+    }
+
+    function renderTimelineChart(data) {
+      const ctx = document.getElementById('timelineChart');
+      if (!ctx) return;
+      if (timelineChartInstance) {
+        timelineChartInstance.destroy();
+        timelineChartInstance = null;
+      }
+
+      const tc = getChartThemeColors();
+
+      if (currentChartTab === 'elec') {
+        const intervals = data.elecIntervals;
+        if (intervals.length === 0) return;
+        const labels = intervals.map(i => `${formatDateShort(i.fromTime)} ${formatTime(i.fromTime)}`);
+        const kwData = intervals.map(i => parseFloat(i.kw.toFixed(3)));
+        const deltaData = intervals.map(i => parseFloat(i.deltaKwh.toFixed(2)));
+
+        timelineChartInstance = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: labels,
+            datasets: [
+              {
+                label: 'Continuous Load (kW)',
+                data: kwData,
+                borderColor: '#6366f1',
+                backgroundColor: 'rgba(99, 102, 241, 0.12)',
+                fill: true,
+                tension: 0.35,
+                yAxisID: 'y'
+              },
+              {
+                label: 'kWh Consumed',
+                data: deltaData,
+                type: 'bar',
+                backgroundColor: 'rgba(245, 158, 11, 0.35)',
+                borderColor: '#f59e0b',
+                borderWidth: 1,
+                borderRadius: 5,
+                yAxisID: 'y1'
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: tc.textColor, font: { size: 11 } } } },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: tc.textColor, font: { size: 9 }, maxRotation: 45 } },
+              y: { title: { display: true, text: 'Load (kW)', color: tc.textColor, font: { size: 10 } }, ticks: { color: tc.textColor }, grid: { color: tc.gridColor }, suggestedMin: 0 },
+              y1: { position: 'right', title: { display: true, text: 'kWh', color: tc.textColor, font: { size: 10 } }, ticks: { color: tc.textColor }, grid: { drawOnChartArea: false }, suggestedMin: 0 }
+            }
+          }
+        });
+      } else {
+        const intervals = data.waterIntervals;
+        if (intervals.length === 0) return;
+        const labels = intervals.map(i => `${formatDateShort(i.fromTime)} ${formatTime(i.fromTime)}`);
+        const lpdData = intervals.map(i => parseFloat(i.litersPerDay.toFixed(0)));
+        const deltaData = intervals.map(i => parseFloat(i.deltaM3.toFixed(3)));
+
+        timelineChartInstance = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: labels,
+            datasets: [
+              {
+                label: 'Liters / Day',
+                data: lpdData,
+                backgroundColor: 'rgba(6, 182, 212, 0.4)',
+                borderColor: '#06b6d4',
+                borderWidth: 1.5,
+                borderRadius: 5,
+                yAxisID: 'y'
+              },
+              {
+                label: 'Delta m³',
+                data: deltaData,
+                type: 'line',
+                borderColor: '#0284c7',
+                borderWidth: 2,
+                yAxisID: 'y1'
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: tc.textColor, font: { size: 11 } } } },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: tc.textColor, font: { size: 9 }, maxRotation: 45 } },
+              y: { title: { display: true, text: 'L/day', color: tc.textColor, font: { size: 10 } }, ticks: { color: tc.textColor }, grid: { color: tc.gridColor }, suggestedMin: 0 },
+              y1: { position: 'right', title: { display: true, text: 'm³', color: tc.textColor, font: { size: 10 } }, ticks: { color: tc.textColor }, grid: { drawOnChartArea: false }, suggestedMin: 0 }
+            }
+          }
+        });
+      }
+    }
+
+    function renderDiurnalClockChart(data) {
+      const ctx = document.getElementById('diurnalChart');
+      if (!ctx) return;
+      if (!data) data = analyzeData();
+      if (diurnalChartInstance) {
+        diurnalChartInstance.destroy();
+        diurnalChartInstance = null;
+      }
+
+      const tc = getChartThemeColors();
+      const labels = Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, '0')}h`);
+      const wattsData = data.hourlyHistogram.map(h => Math.round(h.watts));
+
+      diurnalChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: 'Avg Load (Watts)',
+            data: wattsData,
+            backgroundColor: wattsData.map((w, idx) => {
+              if (idx < 6) return 'rgba(99, 102, 241, 0.7)';
+              if (idx < 12) return 'rgba(245, 158, 11, 0.7)';
+              if (idx < 18) return 'rgba(249, 115, 22, 0.7)';
+              return 'rgba(244, 63, 94, 0.75)';
+            }),
+            borderRadius: 5
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: tc.textColor, font: { size: 11 } } } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: tc.textColor, font: { size: 9 } } },
+            y: { title: { display: true, text: 'Watts (W)', color: tc.textColor }, ticks: { color: tc.textColor }, grid: { color: tc.gridColor }, suggestedMin: 0 }
+          }
+        }
+      });
+    }
+
+    /* ========================================================
+       PROJECTED VS ACTUAL PAYABLE (60-DAY CYCLE)
+       ======================================================== */
+    /* Cumulative bill that was actually owed at every logged reading,
+       counted from the initial date (or the first reading when unset) */
+    function buildActualCostSeries(data) {
+      const sorted = [...readings].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+      if (sorted.length < 2) return { cost: [], elec: [], water: [] };
+
+      const start = data.startDate;
+      const custom = !!config.cycleStartDate;
+      const eAll = sorted.filter(r => r.elecReading !== null);
+      const wAll = sorted.filter(r => r.waterReading !== null);
+      const cost = [];
+      const elec = [];
+      const water = [];
+
+      sorted.forEach(r => {
+        const t = new Date(r.timestamp);
+        const day = (t - start) / 86400000;
+        if (day <= 0) return;
+
+        const tMs = t.getTime();
+        const ePrefix = eAll.filter(x => new Date(x.timestamp).getTime() <= tMs);
+        const wPrefix = wAll.filter(x => new Date(x.timestamp).getTime() <= tMs);
+
+        const elecTotal = custom
+          ? countUnitsBetween(ePrefix, 'elecReading', start, t)
+          : (ePrefix.length >= 2 ? Math.max(0, ePrefix[ePrefix.length - 1].elecReading - ePrefix[0].elecReading) : 0);
+        const waterTotal = custom
+          ? countUnitsBetween(wPrefix, 'waterReading', start, t)
+          : (wPrefix.length >= 2 ? Math.max(0, wPrefix[wPrefix.length - 1].waterReading - wPrefix[0].waterReading) : 0);
+
+        const bill = computeBill(elecTotal, waterTotal, day);
+        cost.push({ x: day, y: bill.grandTotal });
+        elec.push({ x: day, y: elecTotal });
+        water.push({ x: day, y: waterTotal });
+      });
+
+      return { cost: cost, elec: elec, water: water };
+    }
+
+    /* Resamples a series onto the shared day grid so every dataset lines up
+       on the same days (exact for the piecewise-linear cumulative curves) */
+    function resampleSeries(points, grid, readingDays) {
+      if (!points.length) return [];
+      const first = points[0].x;
+      const last = points[points.length - 1].x;
+
+      return grid.map(d => {
+        if (d < first || d > last) return { x: d, y: null, reading: false };
+        let y = points[points.length - 1].y;
+        for (let i = 1; i < points.length; i++) {
+          if (d <= points[i].x) {
+            const p0 = points[i - 1], p1 = points[i];
+            const span = p1.x - p0.x;
+            const f = span > 0 ? (d - p0.x) / span : 0;
+            y = p0.y + (p1.y - p0.y) * f;
+            break;
+          }
+        }
+        const isReading = readingDays.some(rd => Math.abs(rd - d) < 0.0001);
+        return { x: d, y: y, reading: isReading };
+      });
+    }
+
+    /* Live forecast path of the cumulative cost, from day 0 to the cycle horizon */
+    function buildProjectedCostSeries(data, horizonDays) {
+      const points = [];
+      const step = horizonDays > 180 ? 3 : (horizonDays > 90 ? 2 : 1);
+      for (let d = 0; d <= horizonDays; d += step) {
+        points.push({ x: d, y: computeProjection(d, data).cost });
+      }
+      if (points[points.length - 1].x !== horizonDays) {
+        points.push({ x: horizonDays, y: computeProjection(horizonDays, data).cost });
+      }
+      return points;
+    }
+
+    function renderPayoffChart(data) {
+      const canvas = document.getElementById('payoffChart');
+      if (!canvas) return;
+
+      const setText = (id, txt) => {
+        const el = document.getElementById(id);
+        if (el) el.innerText = txt;
+      };
+
+      if (payoffChartInstance) {
+        payoffChartInstance.destroy();
+        payoffChartInstance = null;
+      }
+
+      if (!data || data.daysSpan <= 0 || readings.length < 2) {
+        setText('payoff-projected-cycle', '€0.00');
+        setText('payoff-actual', '€0.00');
+        setText('payoff-gap', '€0.00');
+        return;
+      }
+
+      const CYCLE_DAYS = getCycleDays();
+      const actual = buildActualCostSeries(data);
+      const horizon = Math.max(CYCLE_DAYS, Math.ceil(data.daysSpan));
+      const projectedPoints = buildProjectedCostSeries(data, horizon);
+      const projectedCycle = computeProjection(CYCLE_DAYS, data);
+      const targetCycle = projectedCycle.cost;
+      const finalActual = data.grandTotal;
+
+      // Daily pace used for the unit forecasts
+      const elecRate = data.daysSpan > 0 ? (data.totalElecKwh / data.daysSpan) : 0;
+      const waterRate = data.daysSpan > 0 ? (data.totalWaterM3 / data.daysSpan) : 0;
+      const forecastElec = projectedPoints.map(p => ({ x: p.x, y: elecRate * p.x }));
+      const forecastWater = projectedPoints.map(p => ({ x: p.x, y: waterRate * p.x }));
+
+      // Shared day grid: every series is sampled on the same days
+      const grid = projectedPoints.map(p => p.x);
+      const readingDays = actual.cost.map(p => p.x);
+      const costActual = resampleSeries(actual.cost, grid, readingDays);
+      const elecActual = resampleSeries(actual.elec, grid, readingDays);
+      const waterActual = resampleSeries(actual.water, grid, readingDays);
+
+      // Peak of every plotted family, used to give each axis its own band so the
+      // cost, electricity and water curves stay readable instead of overlapping
+      const peakOf = (...arrays) => arrays.reduce((m, arr) => arr.reduce((mm, p) => Math.max(mm, p.y), m), 0);
+      const costPeak = Math.max(peakOf(projectedPoints), targetCycle, finalActual, 1);
+      const elecPeak = Math.max(peakOf(forecastElec, actual.elec), 1);
+      const waterPeak = Math.max(peakOf(forecastWater, actual.water), 0.1);
+      const costMax = Math.ceil(costPeak * 1.08);
+      const elecMax = Math.ceil(elecPeak * 1.85);
+      const waterMax = Math.ceil(waterPeak * 3.2 * 10) / 10;
+
+      // KPI strip
+      setText('payoff-cycle-days', String(CYCLE_DAYS));
+      setText('payoff-cycle-days-inline', String(CYCLE_DAYS));
+      setText('payoff-title-cycle', String(CYCLE_DAYS));
+      setText('payoff-projected-cycle', `€${targetCycle.toFixed(2)}`);
+      setText('payoff-projected-cycle-sub', `${projectedCycle.elec.toFixed(0)} kWh • ${projectedCycle.water.toFixed(1)} m³ • at current pace`);
+      setText('payoff-actual', `€${finalActual.toFixed(2)}`);
+      setText('payoff-actual-sub', `${data.totalElecKwh.toFixed(2)} kWh • ${data.totalWaterM3.toFixed(2)} m³ • ${data.daysSpan.toFixed(1)} days`);
+      setText('payoff-cycle-label', `Day 0 → ${horizon}`);
+
+      // Explain extrapolation when the initial date precedes the first reading
+      const noteEl = document.getElementById('payoff-initial-note');
+      if (noteEl) {
+        const firstReading = readings.length ? new Date(readings[0].timestamp) : null;
+        const showNote = !!config.cycleStartDate && firstReading && data.startDate < firstReading;
+        noteEl.classList.toggle('hidden', !showNote);
+      }
+
+      const gap = targetCycle - finalActual;
+      const gapEl = document.getElementById('payoff-gap');
+      if (gapEl) {
+        gapEl.innerText = `${gap >= 0 ? '' : '−'}€${Math.abs(gap).toFixed(2)}`;
+        gapEl.className = `text-sm sm:text-base font-extrabold font-mono mt-0.5 ${gap >= 0 ? 'text-slate-900 dark:text-white' : 'text-rose-600 dark:text-rose-400'}`;
+      }
+      setText('payoff-gap-sub', gap >= 0
+        ? `still expected to accrue to day ${CYCLE_DAYS}`
+        : `over the ${CYCLE_DAYS}-day target`);
+
+      const tc = getChartThemeColors();
+      const lastDay = actual.cost.length ? actual.cost[actual.cost.length - 1].x : 0;
+      const unitFmt = (v, d) => `${v.toFixed(d)}`;
+
+      payoffChartInstance = new Chart(canvas, {
+        type: 'line',
+        data: {
+          datasets: [
+            {
+              label: 'Payable — actual',
+              data: costActual,
+              borderColor: '#10b981',
+              backgroundColor: 'rgba(16, 185, 129, 0.08)',
+              fill: true,
+              tension: 0.3,
+              borderWidth: 2,
+              pointRadius: (c) => (c.raw && c.raw.reading) ? 2.5 : 0,
+              pointBackgroundColor: '#10b981',
+              pointBorderColor: document.documentElement.classList.contains('dark') ? '#0f172a' : '#ffffff',
+              pointBorderWidth: 1.5,
+              yAxisID: 'y',
+              unit: '€',
+              decimals: 2,
+              order: 1
+            },
+            {
+              label: 'Payable — forecast',
+              data: projectedPoints,
+              borderColor: '#6366f1',
+              backgroundColor: 'transparent',
+              borderDash: [6, 4],
+              borderWidth: 2,
+              tension: 0.3,
+              pointRadius: 0,
+              fill: false,
+              yAxisID: 'y',
+              unit: '€',
+              decimals: 2,
+              order: 2
+            },
+            {
+              label: `${CYCLE_DAYS}-day target`,
+              data: [
+                { x: 0, y: targetCycle },
+                { x: CYCLE_DAYS, y: targetCycle }
+              ],
+              borderColor: 'rgba(148, 163, 184, 0.9)',
+              borderDash: [2, 3],
+              borderWidth: 1.5,
+              pointRadius: 0,
+              fill: false,
+              yAxisID: 'y',
+              unit: '€',
+              decimals: 2,
+              order: 3
+            },
+            {
+              label: 'Electricity — actual',
+              data: elecActual,
+              borderColor: '#ef4444',
+              backgroundColor: 'transparent',
+              borderWidth: 2,
+              tension: 0.3,
+              pointRadius: (c) => (c.raw && c.raw.reading) ? 2.5 : 0,
+              pointStyle: 'circle',
+              pointBackgroundColor: '#ef4444',
+              pointBorderColor: document.documentElement.classList.contains('dark') ? '#0f172a' : '#ffffff',
+              pointBorderWidth: 1,
+              yAxisID: 'y1',
+              unit: ' kWh',
+              decimals: 1,
+              order: 4
+            },
+            {
+              label: 'Electricity — forecast',
+              data: forecastElec,
+              borderColor: '#ef4444',
+              backgroundColor: 'transparent',
+              borderDash: [6, 3],
+              borderWidth: 1.5,
+              tension: 0,
+              pointRadius: 0,
+              fill: false,
+              yAxisID: 'y1',
+              unit: ' kWh',
+              decimals: 1,
+              order: 5
+            },
+            {
+              label: 'Water — actual',
+              data: waterActual,
+              borderColor: '#3b82f6',
+              backgroundColor: 'transparent',
+              borderWidth: 2,
+              tension: 0.3,
+              pointRadius: (c) => (c.raw && c.raw.reading) ? 2.5 : 0,
+              pointStyle: 'rectRot',
+              pointBackgroundColor: '#3b82f6',
+              pointBorderColor: document.documentElement.classList.contains('dark') ? '#0f172a' : '#ffffff',
+              pointBorderWidth: 1,
+              yAxisID: 'y2',
+              unit: ' m³',
+              decimals: 2,
+              order: 6
+            },
+            {
+              label: 'Water — forecast',
+              data: forecastWater,
+              borderColor: '#3b82f6',
+              backgroundColor: 'transparent',
+              borderDash: [2, 3],
+              borderWidth: 1.5,
+              tension: 0,
+              pointRadius: 0,
+              fill: false,
+              yAxisID: 'y2',
+              unit: ' m³',
+              decimals: 2,
+              order: 7
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: {
+              labels: {
+                color: tc.textColor,
+                font: { size: window.innerWidth < 640 ? 9 : 10 },
+                usePointStyle: true,
+                boxWidth: window.innerWidth < 640 ? 6 : 8,
+                padding: window.innerWidth < 640 ? 6 : 10
+              }
+            },
+            tooltip: {
+              backgroundColor: 'rgba(15, 23, 42, 0.92)',
+              titleColor: '#e2e8f0',
+              bodyColor: '#e2e8f0',
+              borderColor: 'rgba(148, 163, 184, 0.3)',
+              borderWidth: 1,
+              padding: 10,
+              callbacks: {
+                title: (items) => items.length ? `Day ${Number(items[0].parsed.x).toFixed(1)}` : '',
+                label: (item) => ` ${item.dataset.label}: ${item.dataset.unit}${unitFmt(Number(item.parsed.y), item.dataset.decimals ?? 2)}`
+              }
+            }
+          },
+          scales: {
+            x: {
+              type: 'linear',
+              min: 0,
+              max: horizon,
+              grid: { display: false },
+              ticks: {
+                color: tc.textColor,
+                font: { size: 10 },
+                callback: (val) => `D${val}`,
+                stepSize: horizon > 90 ? 15 : 5
+              },
+              title: { display: true, text: 'Days into cycle', color: tc.textColor, font: { size: 10 } }
+            },
+            y: {
+              beginAtZero: true,
+              min: 0,
+              max: costMax,
+              grid: { color: tc.gridColor },
+              ticks: {
+                color: tc.textColor,
+                font: { size: 10 },
+                callback: (val) => `€${Number(val).toFixed(0)}`
+              },
+              title: { display: true, text: 'Cumulative payable (€)', color: tc.textColor, font: { size: 10 } }
+            },
+            y1: {
+              position: 'right',
+              beginAtZero: true,
+              min: 0,
+              max: elecMax,
+              grid: { drawOnChartArea: false },
+              ticks: {
+                color: '#ef4444',
+                font: { size: 10 },
+                callback: (val) => `${Number(val).toFixed(0)} kWh`
+              },
+              title: { display: false, text: 'Electricity (kWh)', color: '#ef4444', font: { size: 10 } }
+            },
+            y2: {
+              position: 'right',
+              beginAtZero: true,
+              min: 0,
+              max: waterMax,
+              grid: { drawOnChartArea: false },
+              ticks: {
+                color: '#3b82f6',
+                font: { size: 10 },
+                callback: (val) => `${Number(val).toFixed(1)} m³`
+              },
+              title: { display: false, text: 'Water (m³)', color: '#3b82f6', font: { size: 10 } },
+              afterFit: (axis) => { axis.width += 42; }
+            }
+          }
+        },
+        plugins: [{
+          id: 'finalReadingMarker',
+          afterDatasetsDraw(chart) {
+            if (!actual.cost.length) return;
+            const meta = chart.getDatasetMeta(0);
+            let point = null;
+            for (let i = meta.data.length - 1; i >= 0; i--) {
+              if (meta.data[i].parsed && meta.data[i].parsed.y !== null) { point = meta.data[i]; break; }
+            }
+            if (!point) return;
+            const ctx = chart.ctx;
+            ctx.save();
+            ctx.setLineDash([3, 3]);
+            ctx.strokeStyle = 'rgba(16, 185, 129, 0.6)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(point.x, chart.chartArea.top);
+            ctx.lineTo(point.x, chart.chartArea.bottom);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#10b981';
+            ctx.font = '600 10px "JetBrains Mono", monospace';
+            const alignRight = point.x > (chart.chartArea.left + chart.chartArea.right) / 2;
+            ctx.textAlign = alignRight ? 'right' : 'left';
+            ctx.fillText(`final · day ${lastDay.toFixed(1)}`, point.x + (alignRight ? -6 : 6), chart.chartArea.top + 12);
+            ctx.restore();
+          }
+        }]
+      });
+    }
+
+    /* ========================================================
+       UTILITIES & MODALS
+    ======================================================== */
+    function formatDateShort(d) {
+      if (!d) return '-';
+      return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    }
+
+    function formatTime(d) {
+      if (!d) return '-';
+      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+      if (id === 'settings-modal') {
+        bindSettingsPreview();
+        syncSettingsForm();
+        renderSettingsPreview();
+      }
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function toggleDropdown(id) {
+      document.getElementById(id).classList.toggle('hidden');
+    }
+
+    function closeDropdown(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    window.onclick = function(event) {
+      if (!event.target.closest('#export-dropdown-wrapper')) {
+        closeDropdown('export-menu');
+      }
+    };
+
+    function showToast(msg, type = 'info') {
+      const c = document.getElementById('toast-container');
+      const t = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-800 text-white'
+      };
+      t.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 pointer-events-auto transition-all duration-300 transform translate-y-2 opacity-0`;
+      t.innerHTML = `<i class="ph-bold ${type === 'success' ? 'ph-check-circle' : type === 'error' ? 'ph-warning-circle' : 'ph-info'} text-sm"></i> ${msg}`;
+      c.appendChild(t);
+      setTimeout(() => { t.classList.remove('translate-y-2', 'opacity-0'); }, 10);
+      setTimeout(() => {
+        t.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => t.remove(), 300);
+      }, 3000);
+    }
+  </script>
+</body>
+</html>
